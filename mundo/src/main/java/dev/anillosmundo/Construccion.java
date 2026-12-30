@@ -115,13 +115,13 @@ public final class Construccion {
     private static void buscar(ServerWorld w, Sitio s) {
         ChunkGenerator gen = w.getChunkManager().getChunkGenerator();
         NoiseConfig ruido = w.getChunkManager().getNoiseConfig();
-        for (int k = 0; k < 40; k++) {
+        for (int k = 0; k < 10; k++) {
             int i = s.intento++;
             double ang = i * 2.39996;
             double r = 800 + 6.0 * i;
             int x = (int) (Math.cos(ang) * r), z = (int) (Math.sin(ang) * r);
             // cuanto mas se tarda, menos exigente (asi siempre aparece uno)
-            int nivel = i < 3000 ? 0 : i < 6000 ? 1 : 2;
+            int nivel = i < 1500 ? 0 : i < 3000 ? 1 : 2;
             RegistryEntry<Biome> b = gen.getBiomeSource().getBiome(x >> 2, 30, z >> 2, ruido.getMultiNoiseSampler());
             if (nivel < 2 && !b.isIn(BiomeTags.IS_MOUNTAIN) && !b.isIn(BiomeTags.IS_HILL)) continue;
             int suelo = altura(gen, w, ruido, x, z);
