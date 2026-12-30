@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "anillosmundo",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "name": "Anillos del Mundo",
   "description": "Bosques de pinos, setas gigantes, flores y anillos en ruinas en los oceanos.",
   "environment": "*",
@@ -9,6 +9,9 @@
   "entrypoints": {
     "main": [
       "dev.anillosmundo.AnillosMundo"
+    ],
+    "client": [
+      "dev.anillosmundo.cliente.AnillosCliente"
     ]
   },
   "depends": {

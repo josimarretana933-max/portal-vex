@@ -12,7 +12,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.world.PersistentState;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 /** Tres misiones por dia de Minecraft. Al completar el dia 50 se entrega la llave. */
 public final class Misiones {
@@ -74,9 +77,9 @@ public final class Misiones {
         int nivel = dia < 15 ? 0 : dia < 35 ? 1 : 2;
         int a = r.nextInt(9), b = (a + 1 + r.nextInt(8)) % 9;
         return new Mision[]{
-            new Mision(ITEMS[nivel][a], null, CANTIDADES[nivel][a]),
-            new Mision(ITEMS[nivel][b], null, CANTIDADES[nivel][b]),
-            new Mision(null, MOBS[r.nextInt(MOBS.length)], 5 + nivel * 4 + r.nextInt(4))
+            new Mision(ITEMS[nivel][a], null, CANTIDADES[nivel][a] * (50 + dia * 2) / 60),
+            new Mision(ITEMS[nivel][b], null, CANTIDADES[nivel][b] * (50 + dia * 2) / 60),
+            new Mision(null, MOBS[r.nextInt(MOBS.length)], 4 + dia / 2 + r.nextInt(3))
         };
     }
 
@@ -87,47 +90,66 @@ public final class Misiones {
         if (m.mob() != mob || d.getInt("p2") >= m.cantidad()) return;
         d.putInt("p2", d.getInt("p2") + 1);
         todo(j).markDirty();
-        j.sendMessage(Text.literal("Misión: " + d.getInt("p2") + "/" + m.cantidad()), true);
+        j.sendMessage(Text.literal("Encargo: " + d.getInt("p2") + "/" + m.cantidad()), true);
     }
 
-    private static void decir(ServerPlayerEntity j, String t, Formatting color) {
-        j.sendMessage(Text.literal(t).formatted(color), false);
+    private static final Object[][] PREMIOS = {
+        {Items.COOKED_PORKCHOP, 23}, {Items.BREAD, 32}, {Items.IRON_INGOT, 12}, {Items.TORCH, 64}, {Items.GOLDEN_APPLE, 1},
+        {Items.ARROW, 48}, {Items.COOKED_BEEF, 24}, {Items.EXPERIENCE_BOTTLE, 16}, {Items.GOLD_INGOT, 10}, {Items.NAME_TAG, 1},
+        {Items.EMERALD, 12}, {Items.LAPIS_LAZULI, 24}, {Items.ENDER_PEARL, 6}, {Items.GOLDEN_CARROT, 24}, {Items.SADDLE, 1},
+        {Items.DIAMOND, 3}, {Items.OBSIDIAN, 14}, {Items.GOLDEN_APPLE, 3}, {Items.EXPERIENCE_BOTTLE, 32}, {Items.IRON_BLOCK, 4},
+        {Items.DIAMOND, 5}, {Items.SHULKER_SHELL, 2}, {Items.EMERALD_BLOCK, 4}, {Items.TOTEM_OF_UNDYING, 1}, {Items.ENCHANTED_GOLDEN_APPLE, 1}
+    };
+
+    private static void dar(ServerPlayerEntity j, ItemStack s) {
+        if (!j.getInventory().insertStack(s)) j.dropItem(s, false);
     }
 
-    private static void darLlave(ServerPlayerEntity j) {
-        ItemStack llave = new ItemStack(Santuario.LLAVE);
-        if (!j.getInventory().insertStack(llave)) j.dropItem(llave, false);
+    static boolean gastarPulsacion(ServerPlayerEntity j, int maximo) {
+        NbtCompound d = datos(j);
+        long hoy = j.getServer().getOverworld().getTimeOfDay() / 24000L;
+        if (d.getLong("diaBoton") != hoy) {
+            d.putLong("diaBoton", hoy);
+            d.putInt("boton", 0);
+        }
+        if (d.getInt("boton") >= maximo) return false;
+        d.putInt("boton", d.getInt("boton") + 1);
+        todo(j).markDirty();
+        return true;
     }
 
-    static void hablar(ServerPlayerEntity j) {
+    private static void abrir(ServerPlayerEntity j, List<Text> lineas, boolean pendiente) {
+        ServerPlayNetworking.send(j, new Red.Dialogo(lineas, pendiente));
+    }
+
+    static void hablar(ServerPlayerEntity j, boolean entregar) {
         NbtCompound d = datos(j);
         long hoy = j.getServer().getOverworld().getTimeOfDay() / 24000L;
         int dias = d.getInt("dias");
         todo(j).markDirty();
+        List<Text> t = new ArrayList<>();
 
         if (dias >= DIAS) {
-            if (j.getInventory().count(Santuario.LLAVE) == 0) {
-                darLlave(j);
-                decir(j, "[Guardián] Toma la llave. El santuario es tuyo.", Formatting.GOLD);
-            } else {
-                decir(j, "[Guardián] Ya tienes la llave. Úsala en la puerta.", Formatting.GOLD);
-            }
+            if (j.getInventory().count(Santuario.LLAVE) == 0) dar(j, new ItemStack(Santuario.LLAVE));
+            t.add(Text.literal("Has demostrado tu valor. La llave es tuya: úsala en la puerta."));
+            abrir(j, t, false);
             return;
         }
         if (hoy < d.getLong("listo")) {
-            decir(j, "[Guardián] Por hoy es suficiente. Vuelve mañana. (" + dias + "/" + DIAS + " días)", Formatting.GOLD);
+            t.add(Text.literal("Por hoy es suficiente, viajero. Vuelve mañana."));
+            t.add(Text.literal("Llevas " + dias + " de " + DIAS + " días."));
+            abrir(j, t, false);
             return;
         }
 
-        boolean nueva = !d.getBoolean("activa");
         d.putBoolean("activa", true);
         Mision[] ms = delDia(j.getUuid().getLeastSignificantBits(), dias);
         boolean todas = true;
-        decir(j, "[Guardián] Día " + (dias + 1) + " de " + DIAS + (nueva ? ": estas son tus misiones" : ""), Formatting.GOLD);
+        t.add(Text.literal("Día " + (dias + 1) + " de " + DIAS + ". Cumple mis encargos:").formatted(Formatting.BOLD));
         for (int i = 0; i < ms.length; i++) {
             Mision m = ms[i];
             int lleva = d.getInt("p" + i);
-            if (m.item() != null) {
+            if (entregar && m.item() != null) {
                 for (int s = 0; s < j.getInventory().main.size() && lleva < m.cantidad(); s++) {
                     ItemStack pila = j.getInventory().main.get(s);
                     if (!pila.isOf(m.item())) continue;
@@ -139,21 +161,34 @@ public final class Misiones {
             }
             boolean hecha = lleva >= m.cantidad();
             todas &= hecha;
-            j.sendMessage(Text.literal(hecha ? " ✔ " : " ✘ ").append(m.texto())
+            t.add(Text.literal(hecha ? "✔ " : "• ").append(m.texto())
                     .append(" (" + lleva + "/" + m.cantidad() + ")")
-                    .formatted(hecha ? Formatting.GREEN : Formatting.WHITE), false);
+                    .formatted(hecha ? Formatting.DARK_GREEN : Formatting.BLACK));
         }
-        if (!todas) return;
+        Object[] premio = PREMIOS[dias % PREMIOS.length];
+        int cuantos = (Integer) premio[1] * (dias >= PREMIOS.length && (Integer) premio[1] > 1 ? 3 : 2) / 2;
+        ItemStack regalo = new ItemStack((Item) premio[0], Math.min(64, cuantos));
+        Text nombre = Text.literal(regalo.getCount() + " × ").append(((Item) premio[0]).getName());
+        if (!todas) {
+            t.add(Text.literal("Recompensa: ").append(dias + 1 >= DIAS ? Text.literal("LA LLAVE") : nombre)
+                    .formatted(Formatting.DARK_PURPLE));
+            abrir(j, t, true);
+            return;
+        }
 
         d.putInt("dias", dias + 1);
         d.putLong("listo", hoy + 1);
         d.putBoolean("activa", false);
         for (int i = 0; i < ms.length; i++) d.putInt("p" + i, 0);
+        t.clear();
         if (dias + 1 >= DIAS) {
-            darLlave(j);
-            decir(j, "[Guardián] ¡Lo lograste! Esta es la llave del santuario.", Formatting.LIGHT_PURPLE);
+            dar(j, new ItemStack(Santuario.LLAVE));
+            t.add(Text.literal("¡Lo lograste! Esta es la llave del santuario."));
         } else {
-            decir(j, "[Guardián] ¡Día completado! Vuelve mañana.", Formatting.GREEN);
+            dar(j, regalo);
+            t.add(Text.literal("Bien hecho. Recibe tu recompensa: ").append(nombre));
+            t.add(Text.literal("Vuelve mañana."));
         }
+        abrir(j, t, false);
     }
 }

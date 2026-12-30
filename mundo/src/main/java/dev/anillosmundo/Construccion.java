@@ -1,14 +1,11 @@
 package dev.anillosmundo;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.ButtonBlock;
+import net.minecraft.block.enums.BlockFace;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.ChestBlock;
 import net.minecraft.block.LanternBlock;
-import net.minecraft.block.LeavesBlock;
-import net.minecraft.block.entity.LootableContainerBlockEntity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -38,7 +35,7 @@ import java.util.List;
 
 /** Busca UNA montaña por mundo y talla alli el santuario, una sola vez. */
 public final class Construccion {
-    private static final String[] BOTIN = {"chests/_all","chests/_list","chests/abandoned_mineshaft","chests/ancient_city","chests/ancient_city_ice_box","chests/buried_treasure","chests/desert_pyramid","chests/end_city_treasure","chests/igloo_chest","chests/jungle_temple","chests/jungle_temple_dispenser","chests/pillager_outpost","chests/ruined_portal","chests/shipwreck_map","chests/shipwreck_supply","chests/shipwreck_treasure","chests/simple_dungeon","chests/spawn_bonus_chest","chests/stronghold_corridor","chests/stronghold_crossing","chests/stronghold_library","chests/trial_chambers/_all","chests/trial_chambers/_list","chests/trial_chambers/corridor","chests/trial_chambers/entrance","chests/trial_chambers/intersection","chests/trial_chambers/intersection_barrel","chests/trial_chambers/reward","chests/trial_chambers/reward_common","chests/trial_chambers/reward_ominous","chests/trial_chambers/reward_ominous_common","chests/trial_chambers/reward_ominous_rare","chests/trial_chambers/reward_ominous_unique","chests/trial_chambers/reward_rare","chests/trial_chambers/reward_unique","chests/trial_chambers/supply","chests/underwater_ruin_big","chests/underwater_ruin_small","chests/village/_all","chests/village/_list","chests/village/village_armorer","chests/village/village_butcher","chests/village/village_cartographer","chests/village/village_desert_house","chests/village/village_fisher","chests/village/village_fletcher","chests/village/village_mason","chests/village/village_plains_house","chests/village/village_savanna_house","chests/village/village_shepherd","chests/village/village_snowy_house","chests/village/village_taiga_house","chests/village/village_tannery","chests/village/village_temple","chests/village/village_toolsmith","chests/village/village_weaponsmith","chests/woodland_mansion"};
+    static final String[] BOTIN = {"chests/_all","chests/_list","chests/abandoned_mineshaft","chests/ancient_city","chests/ancient_city_ice_box","chests/buried_treasure","chests/desert_pyramid","chests/end_city_treasure","chests/igloo_chest","chests/jungle_temple","chests/jungle_temple_dispenser","chests/pillager_outpost","chests/ruined_portal","chests/shipwreck_map","chests/shipwreck_supply","chests/shipwreck_treasure","chests/simple_dungeon","chests/spawn_bonus_chest","chests/stronghold_corridor","chests/stronghold_crossing","chests/stronghold_library","chests/trial_chambers/_all","chests/trial_chambers/_list","chests/trial_chambers/corridor","chests/trial_chambers/entrance","chests/trial_chambers/intersection","chests/trial_chambers/intersection_barrel","chests/trial_chambers/reward","chests/trial_chambers/reward_common","chests/trial_chambers/reward_ominous","chests/trial_chambers/reward_ominous_common","chests/trial_chambers/reward_ominous_rare","chests/trial_chambers/reward_ominous_unique","chests/trial_chambers/reward_rare","chests/trial_chambers/reward_unique","chests/trial_chambers/supply","chests/underwater_ruin_big","chests/underwater_ruin_small","chests/village/_all","chests/village/_list","chests/village/village_armorer","chests/village/village_butcher","chests/village/village_cartographer","chests/village/village_desert_house","chests/village/village_fisher","chests/village/village_fletcher","chests/village/village_mason","chests/village/village_plains_house","chests/village/village_savanna_house","chests/village/village_shepherd","chests/village/village_snowy_house","chests/village/village_taiga_house","chests/village/village_tannery","chests/village/village_temple","chests/village/village_toolsmith","chests/village/village_weaponsmith","chests/woodland_mansion"};
 
     public static class Sitio extends PersistentState {
         boolean hallado, construido;
@@ -85,7 +82,7 @@ public final class Construccion {
     private static MinecraftServer servidor;
 
     static Sitio sitio(MinecraftServer s) {
-        return s.getOverworld().getPersistentStateManager().getOrCreate(TIPO, "anillos_santuario");
+        return s.getOverworld().getPersistentStateManager().getOrCreate(TIPO, "anillos_santuario2");
     }
 
     static String donde(MinecraftServer s) {
@@ -129,8 +126,8 @@ public final class Construccion {
             }
         } else if (porCargar.isEmpty()) {
             cargados = 0;
-            for (int cx = (s.x - 48) >> 4; cx <= (s.x + 48) >> 4; cx++) {
-                for (int cz = (s.z - 48) >> 4; cz <= (s.z + 48) >> 4; cz++) porCargar.add(new long[]{cx, cz});
+            for (int cx = (s.x - 64) >> 4; cx <= (s.x + 64) >> 4; cx++) {
+                for (int cz = (s.z - 64) >> 4; cz <= (s.z + 64) >> 4; cz++) porCargar.add(new long[]{cx, cz});
             }
         } else if (cargados < porCargar.size()) {
             // un chunk cada 4 ticks, sin esperar a que se genere (se genera en segundo plano)
@@ -156,37 +153,43 @@ public final class Construccion {
     }
 
     /** Prueba un punto por tick, en espiral desde 800 bloques del origen. */
+    /** Montaña alta (cumbre Y>=190) con una ladera empinada donde incrustar la entrada. */
     private static int[] buscar(ServerWorld w) {
         ChunkGenerator gen = w.getChunkManager().getChunkGenerator();
         NoiseConfig ruido = w.getChunkManager().getNoiseConfig();
-        for (int i = 0; i < 20000 && !Thread.currentThread().isInterrupted(); i++) {
+        for (int i = 0; i < 600000 && !Thread.currentThread().isInterrupted(); i++) {
             double ang = i * 2.39996;
-            double r = 800 + 6.0 * i;
+            double r = 600 + 45.0 * Math.sqrt(i);
             int x = (int) (Math.cos(ang) * r), z = (int) (Math.sin(ang) * r);
-            // cuanto mas se tarda, menos exigente (asi siempre aparece uno)
-            int nivel = i < 1500 ? 0 : i < 3000 ? 1 : 2;
-            RegistryEntry<Biome> b = gen.getBiomeSource().getBiome(x >> 2, 30, z >> 2, ruido.getMultiNoiseSampler());
-            if (nivel < 2 && !b.isIn(BiomeTags.IS_MOUNTAIN) && !b.isIn(BiomeTags.IS_HILL)) continue;
+            RegistryEntry<Biome> b = gen.getBiomeSource().getBiome(x >> 2, 40, z >> 2, ruido.getMultiNoiseSampler());
+            if (!b.isIn(BiomeTags.IS_MOUNTAIN) && !b.isIn(BiomeTags.IS_HILL)) continue;
             int suelo = altura(gen, w, ruido, x, z);
-            if (nivel < 2 && (suelo < 66 || suelo > 170)) continue;
-            int mejor = -1, subida = nivel == 0 ? 18 : nivel == 1 ? 9 : -999;
+            if (suelo < 70 || suelo > 165) continue;
+            // cuanto mas se tarda, menos exigente con la pendiente (la cumbre no cambia)
+            int pared = i < 40000 ? 24 : i < 120000 ? 18 : 12;
             for (int d = 0; d < 4; d++) {
                 Direction dir = Direction.fromHorizontal(d), lado = dir.rotateYClockwise();
-                int min = 999;
-                for (int[] p : new int[][]{{8, 0}, {18, 0}, {28, 0}, {16, 11}, {16, -11}}) {
-                    int h = altura(gen, w, ruido, x + dir.getOffsetX() * p[0] + lado.getOffsetX() * p[1],
-                            z + dir.getOffsetZ() * p[0] + lado.getOffsetZ() * p[1]);
-                    min = Math.min(min, h - suelo);
+                if (h(gen, w, ruido, x, z, dir, lado, 7, 0) < suelo + pared) continue;
+                if (h(gen, w, ruido, x, z, dir, lado, -10, 0) > suelo + 6) continue;
+                boolean cubierto = true;
+                for (int[] p : new int[][]{{6, 17}, {6, -17}, {30, 0}, {30, 16}, {30, -16}, {52, 0}}) {
+                    cubierto &= h(gen, w, ruido, x, z, dir, lado, p[0], p[1]) >= suelo + Math.min(pared, 19);
                 }
-                int frente = altura(gen, w, ruido, x - dir.getOffsetX() * 10, z - dir.getOffsetZ() * 10) - suelo;
-                if (frente <= (nivel == 0 ? 6 : 14) && min >= subida) {
-                    subida = min;
-                    mejor = d;
+                if (!cubierto) continue;
+                int cumbre = 0;
+                for (int f = 20; f <= 100; f += 16) {
+                    for (int l = -32; l <= 32; l += 32) cumbre = Math.max(cumbre, h(gen, w, ruido, x, z, dir, lado, f, l));
                 }
+                if (cumbre >= 190) return new int[]{x, suelo, z, d};
             }
-            if (mejor >= 0) return new int[]{x, Math.max(64, Math.min(suelo, 200)), z, mejor};
         }
         return null;
+    }
+
+    private static int h(ChunkGenerator gen, ServerWorld w, NoiseConfig ruido, int x, int z,
+                         Direction dir, Direction lado, int fondo, int ancho) {
+        return altura(gen, w, ruido, x + dir.getOffsetX() * fondo + lado.getOffsetX() * ancho,
+                z + dir.getOffsetZ() * fondo + lado.getOffsetZ() * ancho);
     }
 
     private static int altura(ChunkGenerator gen, ServerWorld w, NoiseConfig ruido, int x, int z) {
@@ -201,7 +204,7 @@ public final class Construccion {
     }
 
     private static int arco(int a) {
-        return 25 - (Math.abs(a) * Math.abs(a)) / 12;
+        return 30 - (a * a) / 14;
     }
 
     private static BlockState bloque(int a, int y, int d) {
@@ -209,55 +212,64 @@ public final class Construccion {
         BlockState muro = Santuario.MURO.getDefaultState(), claro = Santuario.MURO_CLARO.getDefaultState();
         BlockState aire = Blocks.AIR.getDefaultState();
         // puerta y pasillo sellado
-        if (d >= 0 && d <= 6 && l <= 2 && y >= 0 && y <= 6) {
-            if (l == 2 || y == 0 || y == 6) return claro;
-            return d <= 1 ? Santuario.PUERTA.getDefaultState() : aire;
+        if (d >= 0 && d < 10 && l <= 3 && y >= 0 && y <= 8) {
+            if (l == 3 || y == 0 || y == 8) return claro;
+            if (d <= 1) return Santuario.PUERTA.getDefaultState();
+            return d % 3 == 0 && l == 2 ? muro : aire;
         }
-        // sala del tesoro, sellada por los seis lados
-        if (d >= 6 && d <= 28 && l <= 11 && y >= 0 && y <= 10) {
-            if (d == 6 && l <= 1 && y >= 1 && y <= 5) return aire;
-            if (d == 6 || d == 28 || l == 11 || y == 0 || y == 10) {
-                if (y == 10 && l % 5 == 0 && d % 5 == 2) return Blocks.SEA_LANTERN.getDefaultState();
-                return y == 0 && (a + d) % 2 == 0 ? claro : muro;
+        // gran sala, sellada por los seis lados
+        if (d >= 10 && d <= 52 && l <= 17 && y >= 0 && y <= 18) {
+            if (d == 10 && l <= 2 && y >= 1 && y <= 7) return aire;
+            if (d == 10 || d == 52 || l == 17 || y == 0 || y == 18) {
+                if (y == 0) return l <= 2 ? claro : (l + d) % 4 == 0 ? claro : muro;
+                if (y == 1 || y == 12) return claro;
+                return muro;
             }
+            // columnas con base y capitel, y arcos en el techo
+            boolean fila = (d - 10) % 7 == 4;
+            if (l == 11 && fila) return y <= 2 || y >= 15 ? muro : claro;
+            if ((l == 10 || l == 12) && fila && (y == 1 || y == 16)) return claro;
+            if (fila && y >= 17 - Math.max(0, l - 8) && y >= 15) return claro;
+            // contrafuertes en las paredes
+            if (l == 16 && fila) return claro;
             return aire;
         }
-        // fachada tallada
-        if ((d == 0 || d == 1) && l <= 12 && y >= 0 && y <= arco(a)) {
+        // fachada hundida en la ladera
+        if (d >= -1 && d <= 1 && l <= 14 && y >= 0 && y <= arco(a)) {
             if (y >= arco(a) - 1) return muro;
-            boolean ventana = d == 0 && y > 8 && y % 6 >= 2 && y % 6 <= 4 && (l == 2 || l == 5);
+            if (d == -1) return l % 4 == 3 || y == 10 || y == 20 ? muro : aire;   // columnas y cornisas
+            boolean ventana = d == 0 && y > 11 && y % 7 >= 2 && y % 7 <= 5 && (l == 5 || l == 9 || l == 1);
             return ventana ? muro : claro;
         }
-        if (d == -1 && l <= 12) {
-            if ((l == 3 || l == 6 || l == 9) && y <= arco(a) - 3) return muro;        // columnas
-            if (y == 7 && l <= 3) return muro;                                        // dintel
-            if ((y == 13 || y == 19) && l <= 9 && y <= arco(a)) return claro;          // cornisas
+        // dos colosos tallados
+        if (l >= 11 && l <= 16 && d >= -5 && d <= 1) {
+            if (y >= 0 && y <= 11 && d >= -3) return muro;
+            if (y >= 12 && y <= 16 && l >= 12 && l <= 15 && d >= -4) return claro;
+            if (y >= 17 && y <= 20 && l >= 13 && l <= 14 && d >= -4 && d <= -2) return muro;
         }
-        // dos colosos a los lados
-        if (l >= 10 && l <= 14 && d >= -5 && d <= 1) {
-            if (y >= 0 && y <= 9 && d >= -3) return muro;
-            if (y >= 10 && y <= 13 && l >= 11 && l <= 13 && d >= -4) return claro;     // hombros
-            if (y >= 14 && y <= 16 && l == 12 && d >= -4 && d <= -2) return muro;      // cabeza
-            if (y >= 7 && y <= 8 && l <= 11) return claro;                             // brazos
-        }
-        // explanada delante de la puerta
-        if (d >= -12 && d < 0 && l <= 9) {
+        // hueco excavado delante de la puerta
+        if (d >= -14 && d < 0 && l <= 10) {
             if (y == 0) return (l <= 1 ? Blocks.COBBLESTONE : Blocks.GRASS_BLOCK).getDefaultState();
-            if (y > 0 && y <= 14) return aire;
+            if (y > 0 && y <= 22 - (-d)) return aire;
         }
         return null;
     }
 
     static void construir(ServerWorld w, BlockPos o, Direction dir) {
-        for (int a = -14; a <= 14; a++) {
-            for (int d = -12; d <= 28; d++) {
-                for (int y = 0; y <= 26; y++) {
+        for (int a = -19; a <= 19; a++) {
+            for (int d = -14; d <= 52; d++) {
+                for (int y = 0; y <= 32; y++) {
                     BlockState s = bloque(a, y, d);
-                    if (s != null) w.setBlockState(pos(o, dir, a, y, d), s, Block.NOTIFY_LISTENERS);
+                    BlockPos p = pos(o, dir, a, y, d);
+                    if (s != null) {
+                        w.setBlockState(p, s, Block.NOTIFY_LISTENERS);
+                    } else if (d >= 0 && d <= 9 && y <= arco(Math.max(0, Math.abs(a) - 5)) && w.getBlockState(p).isAir()) {
+                        // roca alrededor de la fachada para que quede incrustada
+                        w.setBlockState(p, Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
+                    }
                 }
-                // cimientos
-                if (Math.abs(a) <= 12 && d <= 1) {
-                    for (int y = -1; y > -20; y--) {
+                if (Math.abs(a) <= 16 && d <= 1) {
+                    for (int y = -1; y > -30; y--) {
                         BlockPos p = pos(o, dir, a, y, d);
                         BlockState aqui = w.getBlockState(p);
                         if (!aqui.isAir() && aqui.getFluidState().isEmpty() && !aqui.isReplaceable()) break;
@@ -273,65 +285,73 @@ public final class Construccion {
         w.setBlockState(pos(o, dir, a, y, d), b.getDefaultState(), Block.NOTIFY_LISTENERS);
     }
 
-    private static void cofre(ServerWorld w, BlockPos p, Direction mira, int n) {
-        w.setBlockState(p, Blocks.CHEST.getDefaultState().with(ChestBlock.FACING, mira), Block.NOTIFY_LISTENERS);
-        if (w.getBlockEntity(p) instanceof LootableContainerBlockEntity c) {
-            c.setLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.ofVanilla(BOTIN[n % BOTIN.length])),
-                    w.random.nextLong());
-        }
+    private static void farol(ServerWorld w, BlockPos o, Direction dir, int a, int y, int d, boolean colgado) {
+        w.setBlockState(pos(o, dir, a, y, d), Blocks.SOUL_LANTERN.getDefaultState().with(LanternBlock.HANGING, colgado),
+                Block.NOTIFY_LISTENERS);
+    }
+
+    /** Donde esta el boton de premios, relativo al origen. */
+    static BlockPos boton(BlockPos o, Direction dir) {
+        return pos(o, dir, 0, 3, 31);
     }
 
     private static void decorar(ServerWorld w, BlockPos o, Direction dir) {
+        // alfombra hasta el centro
+        for (int d = 11; d <= 27; d++) {
+            for (int a = -1; a <= 1; a++) poner(w, o, dir, a, 1, d, Blocks.RED_CARPET);
+        }
+        // tarima central con la maquina de premios
+        for (int a = -4; a <= 4; a++) {
+            for (int d = 28; d <= 36; d++) poner(w, o, dir, a, 1, d, Santuario.MURO_CLARO);
+        }
+        poner(w, o, dir, 0, 2, 32, Santuario.MAQUINA);
+        poner(w, o, dir, 0, 3, 32, Santuario.MAQUINA);
+        w.setBlockState(boton(o, dir), Blocks.STONE_BUTTON.getDefaultState()
+                .with(ButtonBlock.FACE, BlockFace.WALL).with(ButtonBlock.FACING, dir.getOpposite()), Block.NOTIFY_LISTENERS);
+        for (int a : new int[]{-4, 4}) {
+            for (int d : new int[]{28, 36}) farol(w, o, dir, a, 2, d, false);
+        }
         // tesoro: 5 de hierro, 5 de oro y 1 de diamante
         for (int i = 0; i < 5; i++) {
-            poner(w, o, dir, -3, 1, 12 + i * 2, Blocks.IRON_BLOCK);
-            poner(w, o, dir, 3, 1, 12 + i * 2, Blocks.GOLD_BLOCK);
+            int d = 22 + i * 5;
+            poner(w, o, dir, -7, 1, d, Santuario.MURO_CLARO);
+            poner(w, o, dir, -7, 2, d, Blocks.IRON_BLOCK);
+            poner(w, o, dir, 7, 1, d, Santuario.MURO_CLARO);
+            poner(w, o, dir, 7, 2, d, Blocks.GOLD_BLOCK);
         }
-        poner(w, o, dir, 0, 1, 20, Santuario.MURO_CLARO);
-        poner(w, o, dir, 0, 2, 20, Blocks.DIAMOND_BLOCK);
-        // un cofre por cada tabla de botin del juego (sin el Nether)
-        Direction lado = dir.rotateYClockwise();
-        int n = 0;
-        for (int y = 1; y <= 5 && n < BOTIN.length; y += 2) {
-            for (int d = 8; d <= 26 && n < BOTIN.length; d += 2) {
-                cofre(w, pos(o, dir, -10, y, d), lado, n++);
-                if (n < BOTIN.length) cofre(w, pos(o, dir, 10, y, d), lado.getOpposite(), n++);
+        for (int a = -5; a <= 5; a++) {
+            for (int d = 45; d <= 51; d++) poner(w, o, dir, a, 1, d, Santuario.MURO);
+        }
+        for (int y = 2; y <= 3; y++) poner(w, o, dir, 0, y, 48, Santuario.MURO_CLARO);
+        poner(w, o, dir, 0, 4, 48, Blocks.DIAMOND_BLOCK);
+        for (int a : new int[]{-4, 4}) farol(w, o, dir, a, 2, 46, false);
+        // lamparas colgantes y luces en los muros
+        for (int d = 14; d <= 49; d += 7) {
+            for (int a : new int[]{-6, 0, 6}) {
+                for (int y = 17; y >= 14; y--) poner(w, o, dir, a, y, d, Blocks.CHAIN);
+                farol(w, o, dir, a, 13, d, true);
             }
-            for (int a = -7; a <= 7 && n < BOTIN.length; a += 2) cofre(w, pos(o, dir, a, y, 27), dir.getOpposite(), n++);
+            poner(w, o, dir, -17, 6, d, Blocks.SEA_LANTERN);
+            poner(w, o, dir, 17, 6, d, Blocks.SEA_LANTERN);
+            poner(w, o, dir, -14, 1, d, Blocks.CHISELED_DEEPSLATE);
+            poner(w, o, dir, 14, 1, d, Blocks.CHISELED_DEEPSLATE);
+            farol(w, o, dir, -14, 2, d, false);
+            farol(w, o, dir, 14, 2, d, false);
         }
-        // faroles y pinos en la explanada
-        for (int a : new int[]{-3, 3}) {
-            poner(w, o, dir, a, 1, -2, Santuario.MURO);
-            w.setBlockState(pos(o, dir, a, 2, -2), Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, false),
-                    Block.NOTIFY_LISTENERS);
+        // faroles en la entrada
+        for (int a : new int[]{-4, 4}) {
+            poner(w, o, dir, a, 1, -3, Santuario.MURO);
+            farol(w, o, dir, a, 2, -3, false);
         }
-        for (int a : new int[]{-7, 7}) {
-            for (int y = 3; y <= 10; y++) {
-                int r = y >= 9 ? 0 : (y % 2 == 1 ? 2 : 1);
-                for (int x = -r; x <= r; x++) {
-                    for (int z = -r; z <= r; z++) {
-                        if (Math.abs(x) + Math.abs(z) > r + (r > 1 ? 1 : 0)) continue;
-                        w.setBlockState(pos(o, dir, a + x, y, -8 + z),
-                                Blocks.SPRUCE_LEAVES.getDefaultState().with(LeavesBlock.PERSISTENT, true),
-                                Block.NOTIFY_LISTENERS);
-                    }
-                }
-            }
-            for (int y = 1; y <= 8; y++) poner(w, o, dir, a, y, -8, Blocks.SPRUCE_LOG);
-        }
-        guardian(w, pos(o, dir, 4, 1, -4));
+        caballero(w, pos(o, dir, 4, 1, -6), dir.getOpposite());
     }
 
-    static void guardian(ServerWorld w, BlockPos p) {
-        VillagerEntity v = new VillagerEntity(EntityType.VILLAGER, w);
-        v.refreshPositionAndAngles(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, 0f);
-        v.setCustomName(Text.literal("El Guardián"));
-        v.setCustomNameVisible(true);
-        v.setAiDisabled(true);
-        v.setInvulnerable(true);
-        v.setSilent(true);
-        v.setPersistent();
-        v.addCommandTag(Santuario.GUARDIAN);
-        w.spawnEntity(v);
+    static void caballero(ServerWorld w, BlockPos p, Direction mira) {
+        CaballeroOscuro c = new CaballeroOscuro(Santuario.CABALLERO, w);
+        float yaw = mira.asRotation();
+        c.refreshPositionAndAngles(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, yaw, 0f);
+        c.setHeadYaw(yaw);
+        c.setBodyYaw(yaw);
+        w.spawnEntity(c);
     }
 }
