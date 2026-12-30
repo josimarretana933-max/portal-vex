@@ -77,7 +77,7 @@ public class AnillosMundo implements ModInitializer {
         Registry.register(Registries.FEATURE, id("seta_cafe"), new SetaGigante(DefaultFeatureConfig.CODEC, false));
         TIPO = Registry.register(Registries.STRUCTURE_TYPE, id("anillo"), () -> AnilloEstructura.CODEC);
         PIEZA = Registry.register(Registries.STRUCTURE_PIECE, id("anillo"),
-                (StructurePieceType.Simple) AnilloPieza::new);
+                (StructurePieceType) AnilloPieza::new);
 
         // Solo biomas "minecraft:", los de Biomes O' Plenty no se tocan
         BiomeModifications.create(id("quitar")).add(ModificationPhase.REMOVALS,
