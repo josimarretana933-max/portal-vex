@@ -153,7 +153,7 @@ public final class Construccion {
     }
 
     /** Prueba un punto por tick, en espiral desde 800 bloques del origen. */
-    /** Montaña alta (cumbre Y>=190) con una ladera empinada donde incrustar la entrada. */
+    /** Montaña alta (cumbre Y>=120) con una ladera empinada donde incrustar la entrada. */
     private static int[] buscar(ServerWorld w) {
         ChunkGenerator gen = w.getChunkManager().getChunkGenerator();
         NoiseConfig ruido = w.getChunkManager().getNoiseConfig();
@@ -180,7 +180,7 @@ public final class Construccion {
                 for (int f = 20; f <= 100; f += 16) {
                     for (int l = -32; l <= 32; l += 32) cumbre = Math.max(cumbre, h(gen, w, ruido, x, z, dir, lado, f, l));
                 }
-                if (cumbre >= 190) return new int[]{x, suelo, z, d};
+                if (cumbre >= 120) return new int[]{x, suelo, z, d};
             }
         }
         return null;
