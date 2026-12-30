@@ -7,6 +7,7 @@
   "environment": "*",
   "icon": "assets/anillosmundo/icon.png",
   "entrypoints": {
+    "fabric-gametest": ["dev.anillosmundo.Prueba"],
     "main": [
       "dev.anillosmundo.AnillosMundo"
     ]
