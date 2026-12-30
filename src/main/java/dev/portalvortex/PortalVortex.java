@@ -21,8 +21,10 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.*;
 
@@ -31,6 +33,9 @@ public class PortalVortex implements ClientModInitializer {
     private static final int DURACION = 60;
     /** Ticks en que el remolino se desvanece sobre el portal ya formado. */
     private static final int DESVANECER = 10;
+    private static final int DURACION_END = 70;
+    private static final Identifier TEXTURA_END = Identifier.of("portalvortex", "textures/effect/end.png");
+    private static final Identifier CHISPA = Identifier.of("portalvortex", "textures/effect/spark.png");
     private static final Identifier TEXTURA = Identifier.of("portalvortex", "textures/effect/vortex.png");
 
     private static final Map<BlockPos, BlockState> PENDIENTES = new LinkedHashMap<>();
@@ -42,6 +47,9 @@ public class PortalVortex implements ClientModInitializer {
         int edad;
         int minX, minY, minZ, maxX, maxY, maxZ;
         boolean ejeX;
+        boolean end;
+        final List<BlockPos> marcos = new ArrayList<>();
+        int duracion() { return end ? DURACION_END : DURACION; }
     }
 
     @Override
@@ -54,10 +62,10 @@ public class PortalVortex implements ClientModInitializer {
     public static boolean interceptar(ClientWorld world, BlockPos pos, BlockState nuevo) {
         revisarMundo(world);
         BlockPos p = pos.toImmutable();
-        if (nuevo.isOf(Blocks.NETHER_PORTAL)) {
-            if (world.getBlockState(p).isOf(Blocks.NETHER_PORTAL)) return false;
+        if (nuevo.isOf(Blocks.NETHER_PORTAL) || nuevo.isOf(Blocks.END_PORTAL)) {
+            if (world.getBlockState(p).isOf(nuevo.getBlock())) return false;
             for (Remolino r : REMOLINOS) {
-                if (r.edad < DURACION && r.bloques.containsKey(p)) {
+                if (r.edad < r.duracion() && r.bloques.containsKey(p)) {
                     r.bloques.put(p, nuevo);
                     return true;
                 }
@@ -67,7 +75,7 @@ public class PortalVortex implements ClientModInitializer {
         }
         // El portal se rompio antes de terminar la animacion
         PENDIENTES.remove(p);
-        for (Remolino r : REMOLINOS) if (r.edad < DURACION) r.bloques.remove(p);
+        for (Remolino r : REMOLINOS) if (r.edad < r.duracion()) r.bloques.remove(p);
         return false;
     }
 
@@ -92,13 +100,14 @@ public class PortalVortex implements ClientModInitializer {
         while (it.hasNext()) {
             Remolino r = it.next();
             r.edad++;
-            if (r.edad < DURACION) {
+            if (r.edad < r.duracion()) {
                 if (r.bloques.isEmpty()) it.remove();
-                else particulas(client.world, r);
-            } else if (r.edad == DURACION) {
+                else if (!r.end) particulas(client.world, r);
+                else if (r.edad == 48) destello(client.world, r);
+            } else if (r.edad == r.duracion()) {
                 // 2 = actualizar cliente, 16 = sin avisar a los vecinos
                 r.bloques.forEach((p, s) -> client.world.setBlockState(p, s, Block.NOTIFY_LISTENERS | Block.FORCE_STATE));
-            } else if (r.edad > DURACION + DESVANECER) {
+            } else if (r.edad > r.duracion() + DESVANECER) {
                 it.remove();
             }
         }
@@ -127,6 +136,19 @@ public class PortalVortex implements ClientModInitializer {
                     world.setBlockState(p, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
                 }
             }
+            r.end = r.bloques.values().iterator().next().isOf(Blocks.END_PORTAL);
+            if (r.end) {
+                for (BlockPos p : BlockPos.iterate(r.minX - 1, r.minY, r.minZ - 1, r.maxX + 1, r.minY, r.maxZ + 1)) {
+                    if (world.getBlockState(p).isOf(Blocks.END_PORTAL_FRAME)) r.marcos.add(p.toImmutable());
+                }
+                // Sin marcos (p. ej. el portal de salida del dragon) no hay animacion
+                if (r.marcos.isEmpty()) {
+                    r.bloques.forEach((p, s) -> world.setBlockState(p, s, Block.NOTIFY_LISTENERS | Block.FORCE_STATE));
+                    continue;
+                }
+                REMOLINOS.add(r);
+                continue; // el juego ya reproduce el sonido del portal del End
+            }
             r.ejeX = r.bloques.values().iterator().next().get(NetherPortalBlock.AXIS) == Direction.Axis.X;
             REMOLINOS.add(r);
             world.playSound((r.minX + r.maxX + 1) / 2.0, (r.minY + r.maxY + 1) / 2.0, (r.minZ + r.maxZ + 1) / 2.0,
@@ -144,17 +166,87 @@ public class PortalVortex implements ClientModInitializer {
         }
     }
 
+    private static void destello(ClientWorld world, Remolino r) {
+        double cx = (r.minX + r.maxX + 1) / 2.0, cz = (r.minZ + r.maxZ + 1) / 2.0;
+        for (int i = 0; i < 50; i++) {
+            world.addParticle(ParticleTypes.END_ROD, cx, r.minY + 0.9, cz,
+                    world.random.nextGaussian() * 0.08, world.random.nextDouble() * 0.15,
+                    world.random.nextGaussian() * 0.08);
+        }
+    }
+
+    private static void dibujarEnd(WorldRenderContext ctx, Matrix4f m, Remolino r, float t) {
+        float alfa = t <= DURACION_END ? 1f : Math.max(0f, 1f - (t - DURACION_END) / DESVANECER);
+        float cx = (r.minX + r.maxX + 1) / 2f, cz = (r.minZ + r.maxZ + 1) / 2f, y = r.minY + 0.76f;
+
+        // El portal se abre girando desde el centro
+        float p = Math.max(0f, Math.min(1f, (t - 22f) / (DURACION_END - 22f)));
+        if (p > 0f) {
+            VertexConsumer vc = ctx.consumers().getBuffer(RenderLayer.getEntityTranslucentEmissive(TEXTURA_END));
+            int c = Math.min(63, (int) (p * 63));
+            float u0 = (c % 8) / 8f, v0 = (c / 8) / 8f;
+            quad(vc, m, alfa, r.minX, y, r.maxZ + 1, r.maxX + 1, y, r.maxZ + 1,
+                    r.maxX + 1, y, r.minZ, r.minX, y, r.minZ, u0, v0, u0 + 1 / 8f, v0 + 1 / 8f);
+        }
+
+        VertexConsumer vc = ctx.consumers().getBuffer(RenderLayer.getEntityTranslucentEmissive(CHISPA));
+        Vector3f der = new Vector3f(1, 0, 0).rotate(ctx.camera().getRotation());
+        Vector3f arr = new Vector3f(0, 1, 0).rotate(ctx.camera().getRotation());
+
+        // Chorros de chispas en arco desde cada ojo hacia el centro
+        float chorro = t < 52f ? 1f : Math.max(0f, 1f - (t - 52f) / 14f);
+        float punta = Math.min(1f, t / 24f);
+        int n = 28;
+        if (chorro > 0f) {
+            for (int k = 0; k < r.marcos.size(); k++) {
+                BlockPos f = r.marcos.get(k);
+                float x0 = f.getX() + 0.5f, y0 = f.getY() + 0.9f, z0 = f.getZ() + 0.5f;
+                float x1 = (x0 + cx) / 2f, y1 = y0 + 1.4f, z1 = (z0 + cz) / 2f;
+                for (int i = 0; i < n; i++) {
+                    float u = ((i / (float) n + t * 0.025f) % 1f) * punta;
+                    float a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u;
+                    float ruido = 0.07f * MathHelper.sin(i * 12.9f + k * 4.1f + t * 0.4f);
+                    float tam = 0.05f + 0.06f * Math.abs(MathHelper.sin(i * 7.7f + k));
+                    chispa(vc, m, der, arr, a * x0 + b * x1 + d * cx + ruido, a * y0 + b * y1 + d * (y + 0.15f) + ruido,
+                            a * z0 + b * z1 + d * cz - ruido, tam, chorro);
+                }
+                chispa(vc, m, der, arr, x0, y0, z0, 0.28f, chorro);
+            }
+        }
+
+        // Bola de luz central que crece y estalla
+        float brillo = t < 48f ? t / 48f : Math.max(0f, 1f - (t - 48f) / 16f);
+        if (brillo > 0f) {
+            float tam = t < 48f ? 0.2f + 0.7f * brillo : 0.9f + (t - 48f) * 0.08f;
+            chispa(vc, m, der, arr, cx, y + 0.25f, cz, tam, brillo);
+        }
+    }
+
+    private static void chispa(VertexConsumer vc, Matrix4f m, Vector3f d, Vector3f u,
+                               float x, float y, float z, float s, float a) {
+        quad(vc, m, a,
+                x - (d.x + u.x) * s, y - (d.y + u.y) * s, z - (d.z + u.z) * s,
+                x + (d.x - u.x) * s, y + (d.y - u.y) * s, z + (d.z - u.z) * s,
+                x + (d.x + u.x) * s, y + (d.y + u.y) * s, z + (d.z + u.z) * s,
+                x - (d.x - u.x) * s, y - (d.y - u.y) * s, z - (d.z - u.z) * s,
+                0f, 0f, 1f, 1f);
+    }
+
     private static void dibujar(WorldRenderContext ctx) {
         if (REMOLINOS.isEmpty() || ctx.consumers() == null || ctx.matrixStack() == null) return;
         float delta = ctx.tickCounter().getTickDelta(false);
         Vec3d cam = ctx.camera().getPos();
-        VertexConsumer vc = ctx.consumers().getBuffer(RenderLayer.getEntityTranslucentEmissive(TEXTURA));
         MatrixStack ms = ctx.matrixStack();
         ms.push();
         ms.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f m = ms.peek().getPositionMatrix();
         for (Remolino r : REMOLINOS) {
             float t = r.edad + delta;
+            if (r.end) {
+                dibujarEnd(ctx, m, r, t);
+                continue;
+            }
+            VertexConsumer vc = ctx.consumers().getBuffer(RenderLayer.getEntityTranslucentEmissive(TEXTURA));
             float p = Math.min(1f, t / DURACION);
             float alfa = t <= DURACION ? 1f : Math.max(0f, 1f - (t - DURACION) / DESVANECER);
             int cuadro = Math.min(63, (int) (p * 63));

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "portalvortex",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Portal Vortex",
-  "description": "El portal del Nether se forma girando.",
+  "description": "Animaciones al formar los portales del Nether y del End.",
   "environment": "client",
   "entrypoints": { "client": ["dev.portalvortex.PortalVortex"] },
   "mixins": ["portalvortex.mixins.json"],
