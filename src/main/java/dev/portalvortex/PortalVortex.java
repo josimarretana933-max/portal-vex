@@ -82,6 +82,7 @@ public class PortalVortex implements ClientModInitializer {
     private static void revisarMundo(ClientWorld world) {
         if (world != mundo) {
             mundo = world;
+            Cinematica.terminar();
             PENDIENTES.clear();
             REMOLINOS.clear();
         }
@@ -94,6 +95,7 @@ public class PortalVortex implements ClientModInitializer {
         }
         revisarMundo(client.world);
         if (client.isPaused()) return;
+        Cinematica.tick(client);
         agrupar(client.world);
 
         Iterator<Remolino> it = REMOLINOS.iterator();
@@ -147,10 +149,16 @@ public class PortalVortex implements ClientModInitializer {
                     continue;
                 }
                 REMOLINOS.add(r);
+                Cinematica.iniciar(new Vec3d((r.minX + r.maxX + 1) / 2.0, r.minY + 0.75, (r.minZ + r.maxZ + 1) / 2.0),
+                        3, true, false, DURACION_END);
                 continue; // el juego ya reproduce el sonido del portal del End
             }
             r.ejeX = r.bloques.values().iterator().next().get(NetherPortalBlock.AXIS) == Direction.Axis.X;
             REMOLINOS.add(r);
+            Cinematica.iniciar(new Vec3d((r.minX + r.maxX + 1) / 2.0, (r.minY + r.maxY + 1) / 2.0,
+                            (r.minZ + r.maxZ + 1) / 2.0),
+                    Math.max(r.maxY - r.minY, r.ejeX ? r.maxX - r.minX : r.maxZ - r.minZ) + 1,
+                    false, r.ejeX, DURACION);
             world.playSound((r.minX + r.maxX + 1) / 2.0, (r.minY + r.maxY + 1) / 2.0, (r.minZ + r.maxZ + 1) / 2.0,
                     SoundEvents.BLOCK_PORTAL_TRIGGER, SoundCategory.BLOCKS, 0.5f, 1.4f, false);
         }

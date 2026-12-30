@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.portalvortex.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ClientWorldMixin"],
+  "client": ["ClientWorldMixin", "CameraMixin", "InGameHudMixin"],
   "injectors": { "defaultRequire": 1 }
 }
