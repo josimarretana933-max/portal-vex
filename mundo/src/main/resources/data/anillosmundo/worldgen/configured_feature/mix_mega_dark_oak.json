@@ -7,7 +7,7 @@
     },
     "features": [
       {
-        "chance": 0.2,
+        "chance": 0.08,
         "feature": {
           "feature": "anillosmundo:mega_dark_oak",
           "placement": []

@@ -22,6 +22,11 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
+import net.minecraft.server.world.ChunkTicketType;
+import net.minecraft.util.math.ChunkPos;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import net.minecraft.world.PersistentState;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.world.biome.Biome;
@@ -68,6 +73,15 @@ public final class Construccion {
             new PersistentState.Type<>(Sitio::new, Sitio::leer, DataFixTypes.LEVEL);
     private static final List<long[]> porCargar = new ArrayList<>();
     private static int cargados;
+    private static int espera;
+    private static CompletableFuture<int[]> busqueda;
+    /** Hilo aparte y de baja prioridad: la busqueda no frena el juego ni la generacion. */
+    private static final ExecutorService HILO = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "anillos-busqueda");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
     private static MinecraftServer servidor;
 
     static Sitio sitio(MinecraftServer s) {
@@ -84,26 +98,56 @@ public final class Construccion {
         if (servidor != server) {
             servidor = server;
             porCargar.clear();
+            if (busqueda != null) busqueda.cancel(true);
+            busqueda = null;
+            espera = 0;
         }
         Sitio s = sitio(server);
         if (s.construido) return;
         ServerWorld w = server.getOverworld();
         // los mundos planos o de pruebas no tienen montañas
         if (w.isFlat()) return;
+        // dar 20 segundos para que cargue el mundo
+        if (espera < 400) {
+            espera++;
+            return;
+        }
         if (!s.hallado) {
-            buscar(w, s);
+            if (busqueda == null) {
+                busqueda = CompletableFuture.supplyAsync(() -> buscar(w), HILO);
+            } else if (busqueda.isDone()) {
+                int[] r = busqueda.join();
+                busqueda = null;
+                if (r != null) {
+                    s.hallado = true;
+                    s.x = r[0];
+                    s.y = r[1];
+                    s.z = r[2];
+                    s.dir = r[3];
+                    s.markDirty();
+                }
+            }
         } else if (porCargar.isEmpty()) {
             cargados = 0;
             for (int cx = (s.x - 48) >> 4; cx <= (s.x + 48) >> 4; cx++) {
                 for (int cz = (s.z - 48) >> 4; cz <= (s.z + 48) >> 4; cz++) porCargar.add(new long[]{cx, cz});
             }
         } else if (cargados < porCargar.size()) {
-            long[] c = porCargar.get(cargados++); // un chunk por tick
-            w.setChunkForced((int) c[0], (int) c[1], true);
-            w.getChunk((int) c[0], (int) c[1]);
+            // un chunk cada 4 ticks, sin esperar a que se genere (se genera en segundo plano)
+            if (server.getTicks() % 4 == 0) {
+                long[] c = porCargar.get(cargados++);
+                ChunkPos p = new ChunkPos((int) c[0], (int) c[1]);
+                w.getChunkManager().addTicket(ChunkTicketType.FORCED, p, 1, p);
+            }
         } else {
+            for (long[] c : porCargar) {
+                if (w.getChunkManager().getWorldChunk((int) c[0], (int) c[1]) == null) return;
+            }
             construir(w, new BlockPos(s.x, s.y, s.z), Direction.fromHorizontal(s.dir));
-            for (long[] c : porCargar) w.setChunkForced((int) c[0], (int) c[1], false);
+            for (long[] c : porCargar) {
+                ChunkPos p = new ChunkPos((int) c[0], (int) c[1]);
+                w.getChunkManager().removeTicket(ChunkTicketType.FORCED, p, 1, p);
+            }
             porCargar.clear();
             s.construido = true;
             s.markDirty();
@@ -112,11 +156,10 @@ public final class Construccion {
     }
 
     /** Prueba un punto por tick, en espiral desde 800 bloques del origen. */
-    private static void buscar(ServerWorld w, Sitio s) {
+    private static int[] buscar(ServerWorld w) {
         ChunkGenerator gen = w.getChunkManager().getChunkGenerator();
         NoiseConfig ruido = w.getChunkManager().getNoiseConfig();
-        for (int k = 0; k < 10; k++) {
-            int i = s.intento++;
+        for (int i = 0; i < 20000 && !Thread.currentThread().isInterrupted(); i++) {
             double ang = i * 2.39996;
             double r = 800 + 6.0 * i;
             int x = (int) (Math.cos(ang) * r), z = (int) (Math.sin(ang) * r);
@@ -141,16 +184,9 @@ public final class Construccion {
                     mejor = d;
                 }
             }
-            if (mejor >= 0) {
-                s.hallado = true;
-                s.x = x;
-                s.y = Math.max(64, Math.min(suelo, 200));
-                s.z = z;
-                s.dir = mejor;
-                break;
-            }
+            if (mejor >= 0) return new int[]{x, Math.max(64, Math.min(suelo, 200)), z, mejor};
         }
-        s.markDirty();
+        return null;
     }
 
     private static int altura(ChunkGenerator gen, ServerWorld w, NoiseConfig ruido, int x, int z) {
