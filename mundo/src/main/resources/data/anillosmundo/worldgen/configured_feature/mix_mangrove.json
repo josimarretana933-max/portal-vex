@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:random_selector",
+  "config": {
+    "default": {
+      "feature": "anillosmundo:mangrove_abeto",
+      "placement": []
+    },
+    "features": [
+      {
+        "chance": 0.35,
+        "feature": {
+          "feature": "anillosmundo:mangrove_pino",
+          "placement": []
+        }
+      }
+    ]
+  }
+}

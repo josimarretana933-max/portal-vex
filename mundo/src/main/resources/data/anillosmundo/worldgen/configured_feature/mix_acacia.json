@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:random_selector",
+  "config": {
+    "default": {
+      "feature": "anillosmundo:acacia_abeto",
+      "placement": []
+    },
+    "features": [
+      {
+        "chance": 0.35,
+        "feature": {
+          "feature": "anillosmundo:acacia_pino",
+          "placement": []
+        }
+      }
+    ]
+  }
+}

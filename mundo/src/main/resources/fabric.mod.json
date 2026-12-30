@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "anillosmundo",
+  "version": "1.0.0",
+  "name": "Anillos del Mundo",
+  "description": "Bosques de pinos, setas gigantes, flores y anillos en ruinas en los oceanos.",
+  "environment": "*",
+  "icon": "assets/anillosmundo/icon.png",
+  "entrypoints": {
+    "main": [
+      "dev.anillosmundo.AnillosMundo"
+    ]
+  },
+  "depends": {
+    "minecraft": "1.21.1",
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "java": ">=21"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "anillosmundo:anillo",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 300,
+    "separation": 150,
+    "salt": 84219377
+  }
+}

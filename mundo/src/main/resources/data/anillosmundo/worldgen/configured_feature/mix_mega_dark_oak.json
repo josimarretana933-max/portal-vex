@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:random_selector",
+  "config": {
+    "default": {
+      "feature": "anillosmundo:mix_dark_oak",
+      "placement": []
+    },
+    "features": [
+      {
+        "chance": 0.2,
+        "feature": {
+          "feature": "anillosmundo:mega_dark_oak",
+          "placement": []
+        }
+      }
+    ]
+  }
+}
