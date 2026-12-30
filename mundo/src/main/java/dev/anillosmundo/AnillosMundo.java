@@ -73,6 +73,7 @@ public class AnillosMundo implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Santuario.registrar();
         Registry.register(Registries.FEATURE, id("seta_roja"), new SetaGigante(DefaultFeatureConfig.CODEC, true));
         Registry.register(Registries.FEATURE, id("seta_cafe"), new SetaGigante(DefaultFeatureConfig.CODEC, false));
         TIPO = Registry.register(Registries.STRUCTURE_TYPE, id("anillo"), () -> AnilloEstructura.CODEC);
