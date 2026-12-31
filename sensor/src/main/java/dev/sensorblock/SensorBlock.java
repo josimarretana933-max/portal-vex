@@ -2,6 +2,14 @@ package dev.sensorblock;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockEntityProvider;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.ItemActionResult;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FacingBlock;
 import net.minecraft.entity.player.PlayerEntity;
@@ -18,7 +26,7 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 
 /** Detecta jugadores hasta 2 bloques delante de la cara con el punto rojo. */
-public class SensorBlock extends FacingBlock {
+public class SensorBlock extends FacingBlock implements BlockEntityProvider {
     public static final MapCodec<SensorBlock> CODEC = createCodec(SensorBlock::new);
     public static final BooleanProperty POWERED = Properties.POWERED;
     private static final int ALCANCE = 2;
@@ -26,6 +34,39 @@ public class SensorBlock extends FacingBlock {
     public SensorBlock(Settings ajustes) {
         super(ajustes);
         setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.UP).with(POWERED, false));
+    }
+
+    @Override
+    public BlockEntity createBlockEntity(BlockPos pos, BlockState estado) {
+        return new SensorBlockEntity(pos, estado);
+    }
+
+    // clic derecho con un bloque completo: se camufla (no gasta el bloque)
+    @Override
+    protected ItemActionResult onUseWithItem(ItemStack pila, BlockState estado, World mundo, BlockPos pos,
+                                             PlayerEntity jugador, Hand mano, BlockHitResult golpe) {
+        if (pila.getItem() instanceof BlockItem item && item.getBlock() != this
+                && mundo.getBlockEntity(pos) instanceof SensorBlockEntity sensor && sensor.camuflaje() == null) {
+            BlockState copia = item.getBlock().getPlacementState(
+                    new ItemPlacementContext(jugador, mano, pila, golpe));
+            if (copia == null) copia = item.getBlock().getDefaultState();
+            if (!(copia.getBlock() instanceof BlockEntityProvider) && copia.isOpaqueFullCube(mundo, pos)) {
+                if (!mundo.isClient) sensor.camuflar(copia);
+                return ItemActionResult.success(mundo.isClient);
+            }
+        }
+        return ItemActionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    // agachado y con las manos vacias: quitar el camuflaje
+    @Override
+    protected ActionResult onUse(BlockState estado, World mundo, BlockPos pos, PlayerEntity jugador, BlockHitResult golpe) {
+        if (jugador.isSneaking() && jugador.getMainHandStack().isEmpty()
+                && mundo.getBlockEntity(pos) instanceof SensorBlockEntity sensor && sensor.camuflaje() != null) {
+            if (!mundo.isClient) sensor.camuflar(null);
+            return ActionResult.success(mundo.isClient);
+        }
+        return ActionResult.PASS;
     }
 
     @Override
