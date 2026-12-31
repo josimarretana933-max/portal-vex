@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "north": "sensorblock:block/sensor_frente_on",
+    "south": "sensorblock:block/sensor_lado",
+    "east": "sensorblock:block/sensor_lado",
+    "west": "sensorblock:block/sensor_lado",
+    "up": "sensorblock:block/sensor_lado",
+    "down": "sensorblock:block/sensor_lado",
+    "particle": "sensorblock:block/sensor_lado"
+  }
+}
