@@ -177,6 +177,6 @@ public class Falso {
             mc.player.animateDamage(yaw - mc.player.getYaw());
             Cordura.sonar(mc, Cordura.GRUNIDO);
         }
-        e.limbAnimator.updateLimb(paso, 0.4f);
+        e.limbAnimator.updateLimbs(paso, 0.4f);
     }
 }
