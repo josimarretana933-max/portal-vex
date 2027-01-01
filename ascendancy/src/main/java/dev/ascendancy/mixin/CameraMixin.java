@@ -1,6 +1,8 @@
 package dev.ascendancy.mixin;
 
+import dev.ascendancy.client.Cordura;
 import dev.ascendancy.client.Transicion;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.MathHelper;
@@ -27,6 +29,11 @@ public abstract class CameraMixin {
     private void ascendancy$transicion(BlockView mundo, Entity jugador, boolean tercera, boolean inversa, float delta,
                                        CallbackInfo info) {
         if (!Transicion.activa()) {
+            float[] mareo = Cordura.mareo();
+            if (mareo != null && jugador instanceof PlayerEntity) {
+                Camera camara = (Camera) (Object) this;
+                setRotation(camara.getYaw() + mareo[0], MathHelper.clamp(camara.getPitch() + mareo[1], -90f, 90f));
+            }
             return;
         }
         float k = Transicion.mezcla(delta);
