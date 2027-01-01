@@ -4,7 +4,8 @@
  "compatibilityLevel": "JAVA_21",
  "mixins": [
   "ApplyBonusMixin",
-  "PlayerDamageMixin"
+  "PlayerDamageMixin",
+  "HungerMixin"
  ],
  "injectors": {
   "defaultRequire": 1
