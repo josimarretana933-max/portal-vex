@@ -4,21 +4,50 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
 
 /** Efectos de no dormir: solo se ven y se oyen, no hacen daño. */
 public class Cordura {
-    private static final SoundEvent[] RUIDOS = {
-            SoundEvents.BLOCK_STONE_STEP, SoundEvents.ENTITY_ENDERMAN_STARE, SoundEvents.ENTITY_WARDEN_HEARTBEAT};
+    // Sonidos propios del mod, del más leve al más fuerte.
+    private static final SoundEvent PASOS = sonido("footsteps");
+    private static final SoundEvent RESPIRO = sonido("breathing");
+    private static final SoundEvent SUSURROS = sonido("whispers");
+    private static final SoundEvent ZUMBIDO = sonido("drone");
+    private static final SoundEvent LATIDO = sonido("heartbeat");
+    private static int espera = 60;
+
+    private static SoundEvent sonido(String nombre) {
+        return SoundEvent.of(Identifier.of("ascendancy", "sanity." + nombre));
+    }
 
     static void tick(MinecraftClient mc) {
         int c = Estado.cordura;
         if (c >= 90 || mc.isPaused() || Estado.desmayo > 0) {
             return;
         }
-        if (mc.player.getRandom().nextInt(50 + c * 3) == 0) {
-            SoundEvent ruido = RUIDOS[mc.player.getRandom().nextInt(c < 60 ? RUIDOS.length : 2)];
-            mc.getSoundManager().play(PositionedSoundInstance.master(ruido, 0.6f + mc.player.getRandom().nextFloat() * 0.4f, 1f));
+        if (--espera > 0) {
+            return;
+        }
+        Random azar = mc.player.getRandom();
+        // Cuanta menos cordura, más seguidos.
+        espera = 110 + c * 3 + azar.nextInt(100);
+        SoundEvent[] posibles = c < 40 ? new SoundEvent[]{PASOS, RESPIRO, SUSURROS, ZUMBIDO, LATIDO}
+                : c < 65 ? new SoundEvent[]{PASOS, RESPIRO, SUSURROS, ZUMBIDO}
+                : new SoundEvent[]{PASOS, RESPIRO};
+        SoundEvent elegido = posibles[azar.nextInt(posibles.length)];
+        float tono = 0.92f + azar.nextFloat() * 0.16f;
+        if (elegido == ZUMBIDO || elegido == LATIDO) {
+            mc.getSoundManager().play(PositionedSoundInstance.master(elegido, tono, 1f));
+        } else {
+            // Suenan a la espalda, un poco hacia un lado.
+            Vec3d mira = mc.player.getRotationVec(1f);
+            double lado = azar.nextBoolean() ? 2 : -2;
+            mc.getSoundManager().play(new PositionedSoundInstance(elegido, SoundCategory.AMBIENT, 1f, tono, Random.create(),
+                    mc.player.getX() - mira.x * 3 - mira.z * lado, mc.player.getEyeY(),
+                    mc.player.getZ() - mira.z * 3 + mira.x * lado));
         }
     }
 

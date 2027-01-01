@@ -1,0 +1,32 @@
+{
+ "sanity.heartbeat": {
+  "sounds": [
+   "ascendancy:sanity/heartbeat"
+  ],
+  "subtitle": "subtitles.ascendancy.heartbeat"
+ },
+ "sanity.whispers": {
+  "sounds": [
+   "ascendancy:sanity/whispers"
+  ],
+  "subtitle": "subtitles.ascendancy.whispers"
+ },
+ "sanity.footsteps": {
+  "sounds": [
+   "ascendancy:sanity/footsteps"
+  ],
+  "subtitle": "subtitles.ascendancy.footsteps"
+ },
+ "sanity.breathing": {
+  "sounds": [
+   "ascendancy:sanity/breathing"
+  ],
+  "subtitle": "subtitles.ascendancy.breathing"
+ },
+ "sanity.drone": {
+  "sounds": [
+   "ascendancy:sanity/drone"
+  ],
+  "subtitle": "subtitles.ascendancy.drone"
+ }
+}
