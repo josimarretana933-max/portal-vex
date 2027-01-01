@@ -128,7 +128,7 @@ public class Hud {
             int y = y0 + i * 21;
             boolean elegida = i == j.getInventory().selectedSlot;
             imagen(d, elegida ? "elegida" : "casilla", 3, y, 22, 22);
-            ItemStack s = j.getInventory().getStack(i);
+            ItemStack s = Cordura.mentira(i, j.getInventory().getStack(i));
             d.drawItem(s, 6, y + 3);
             d.drawItemInSlot(mc.textRenderer, s, 6, y + 3);
         }

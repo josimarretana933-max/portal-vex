@@ -1,120 +1,167 @@
 package dev.ascendancy.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvent;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 
-/** Efectos de no dormir: solo se ven y se oyen, no hacen daño. */
+/**
+ * Director de las alucinaciones. Por niveles de cordura; cuanto más baja, más fuertes y seguidas.
+ * Nada de esto hace daño ni existe en el servidor.
+ * 90: sombra en los bordes, pasos, respiración.
+ * 75: cámara que se mece, golpes en madera, figura negra.
+ * 60: caras, ojos rojos, mensajes falsos, susurros, zumbido.
+ * 45: enderman, la barra miente, la vista respira.
+ * 30: golpes que no existen, apagones, latidos.
+ * 15: criaturas que atacan.
+ */
 public class Cordura {
-    // Sonidos propios del mod, del más leve al más fuerte.
     private static final SoundEvent PASOS = sonido("footsteps");
     private static final SoundEvent RESPIRO = sonido("breathing");
     private static final SoundEvent SUSURROS = sonido("whispers");
     private static final SoundEvent ZUMBIDO = sonido("drone");
     private static final SoundEvent LATIDO = sonido("heartbeat");
-    private static int espera = 60;
+    private static final SoundEvent TOQUES = sonido("knock");
+    static final SoundEvent GRUNIDO = sonido("growl");
+
+    private static final String[] MENSAJES = {"<???> behind you", "<???> wake up", "??? joined the game",
+            "<???> don't turn around", "<???> I can see you", "<???> why won't you sleep?"};
+    private static final ItemStack[] MENTIRAS = {new ItemStack(Items.ROTTEN_FLESH), new ItemStack(Items.BONE),
+            new ItemStack(Items.ENDER_EYE), new ItemStack(Items.SPIDER_EYE), new ItemStack(Items.SKELETON_SKULL)};
+
+    private static int esperaSonido = 60;
+    private static int esperaMensaje = 300;
+    private static int esperaMentira = 200;
+    private static int esperaGolpe = 200;
+    private static int esperaApagon = 300;
+    private static long mentiraHasta = 0;
+    private static long apagonHasta = 0;
+    private static int semilla = 0;
 
     private static SoundEvent sonido(String nombre) {
         return SoundEvent.of(Identifier.of("ascendancy", "sanity." + nombre));
     }
 
+    /** De 0 (cuerdo) a 1 (sin cordura). */
+    static float fuerza() {
+        return MathHelper.clamp((90 - Estado.cordura) / 90f, 0, 1);
+    }
+
+    /** Siguiente espera en ticks: se acorta al bajar la cordura. */
+    static int pausa(Random azar, int base) {
+        return (int) (base * (1.4f - fuerza())) + azar.nextInt(base / 2);
+    }
+
     static void tick(MinecraftClient mc) {
-        int c = Estado.cordura;
-        if (!mc.isPaused() && Estado.desmayo <= 0) {
-            Alucinacion.actualizar(mc);
-            caras(mc);
-        } else if (Estado.desmayo > 0) {
+        if (mc.isPaused()) {
+            return;
+        }
+        if (Estado.desmayo > 0 || Estado.cordura >= 90) {
+            Visiones.limpiar();
             Alucinacion.quitar();
-        }
-        if (c >= 90 || mc.isPaused() || Estado.desmayo > 0) {
+            Falso.quitar();
             return;
         }
-        if (--espera > 0) {
-            return;
-        }
+        int c = Estado.cordura;
         Random azar = mc.player.getRandom();
-        // Cuanta menos cordura, más seguidos.
-        espera = 110 + c * 3 + azar.nextInt(100);
-        SoundEvent[] posibles = c < 40 ? new SoundEvent[]{PASOS, RESPIRO, SUSURROS, ZUMBIDO, LATIDO}
-                : c < 65 ? new SoundEvent[]{PASOS, RESPIRO, SUSURROS, ZUMBIDO}
-                : new SoundEvent[]{PASOS, RESPIRO};
-        SoundEvent elegido = posibles[azar.nextInt(posibles.length)];
-        float tono = 0.92f + azar.nextFloat() * 0.16f;
-        if (elegido == ZUMBIDO || elegido == LATIDO) {
-            mc.getSoundManager().play(PositionedSoundInstance.master(elegido, tono, 1f));
+        Alucinacion.actualizar(mc);
+        Visiones.tick(mc);
+        Falso.tick(mc);
+
+        if (--esperaSonido <= 0) {
+            esperaSonido = pausa(azar, 140);
+            SoundEvent[] posibles = c < 30 ? new SoundEvent[]{PASOS, RESPIRO, TOQUES, SUSURROS, ZUMBIDO, LATIDO}
+                    : c < 60 ? new SoundEvent[]{PASOS, RESPIRO, TOQUES, SUSURROS, ZUMBIDO}
+                    : c < 75 ? new SoundEvent[]{PASOS, RESPIRO, TOQUES}
+                    : new SoundEvent[]{PASOS, RESPIRO};
+            sonar(mc, posibles[azar.nextInt(posibles.length)]);
+        }
+        if (c < 60 && --esperaMensaje <= 0) {
+            esperaMensaje = pausa(azar, 600);
+            mc.inGameHud.getChatHud().addMessage(
+                    Text.literal(MENSAJES[azar.nextInt(MENSAJES.length)]).formatted(Formatting.GRAY, Formatting.ITALIC));
+        }
+        if (c < 45 && --esperaMentira <= 0) {
+            esperaMentira = pausa(azar, 400);
+            mentiraHasta = System.currentTimeMillis() + 900 + (long) (fuerza() * 1800);
+            semilla = azar.nextInt(1000);
+        }
+        if (c < 30 && --esperaGolpe <= 0) {
+            esperaGolpe = pausa(azar, 360);
+            mc.player.animateDamage(azar.nextFloat() * 360);
+            sonar(mc, TOQUES);
+        }
+        if (c < 30 && --esperaApagon <= 0) {
+            esperaApagon = pausa(azar, 600);
+            apagonHasta = System.currentTimeMillis() + 300 + (long) (fuerza() * 900);
+        }
+    }
+
+    static void sonar(MinecraftClient mc, SoundEvent s) {
+        Random azar = mc.player.getRandom();
+        float tono = 0.9f + azar.nextFloat() * 0.18f;
+        float volumen = 0.45f + 0.55f * fuerza();
+        if (s == ZUMBIDO || s == LATIDO) {
+            mc.getSoundManager().play(PositionedSoundInstance.master(s, tono, volumen));
         } else {
-            // Suenan a la espalda, un poco hacia un lado.
+            // Suena a la espalda, un poco hacia un lado.
             Vec3d mira = mc.player.getRotationVec(1f);
             double lado = azar.nextBoolean() ? 2 : -2;
-            mc.getSoundManager().play(new PositionedSoundInstance(elegido, SoundCategory.AMBIENT, 1f, tono, Random.create(),
+            mc.getSoundManager().play(new PositionedSoundInstance(s, SoundCategory.AMBIENT, volumen, tono, Random.create(),
                     mc.player.getX() - mira.x * 3 - mira.z * lado, mc.player.getEyeY(),
                     mc.player.getZ() - mira.z * 3 + mira.x * lado));
         }
     }
 
-    private static int esperaCara = 100;
-    private static long caraDesde = 0;
-    private static int cara = 0;
-    private static float caraX;
-    private static float caraY;
-
-    private static void caras(MinecraftClient mc) {
-        if (Estado.cordura >= 65 || --esperaCara > 0) {
-            return;
+    /** La barra de objetos enseña cosas que no tienes. */
+    static ItemStack mentira(int casilla, ItemStack real) {
+        if (System.currentTimeMillis() >= mentiraHasta || (casilla + semilla) % 2 == 0) {
+            return real;
         }
-        Random azar = mc.player.getRandom();
-        esperaCara = 80 + Estado.cordura * 4 + azar.nextInt(160);
-        cara = azar.nextInt(3);
-        // Hacia los lados, para no tapar del todo el centro.
-        caraX = azar.nextBoolean() ? 0.08f + azar.nextFloat() * 0.25f : 0.67f + azar.nextFloat() * 0.25f;
-        caraY = 0.2f + azar.nextFloat() * 0.5f;
-        caraDesde = System.currentTimeMillis();
+        return MENTIRAS[(casilla + semilla) % MENTIRAS.length];
     }
 
-    private static void dibujarCara(DrawContext d, int ancho, int alto) {
-        float t = (System.currentTimeMillis() - caraDesde) / 1600f;
-        if (t >= 1 || Estado.cordura >= 65) {
-            return;
-        }
-        float alfa = (float) Math.sin(Math.PI * t) * 0.8f;
-        int h = (int) (alto * (0.38f + 0.12f * t));
-        int w = h * 4 / 5;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        d.setShaderColor(1, 1, 1, alfa);
-        d.drawTexture(Identifier.of("ascendancy", "textures/gui/cara" + cara + ".png"),
-                (int) (ancho * caraX) - w / 2, (int) (alto * caraY) - h / 2, w, h, 0f, 0f, 128, 160, 128, 160);
-        d.setShaderColor(1, 1, 1, 1);
-        RenderSystem.disableBlend();
-    }
-
-    /** Grados que se desvía la vista: {horizontal, vertical}. Solo visual, no cambia a dónde apuntas. */
+    /** Grados que se desvía la vista: {horizontal, vertical}. Solo visual. */
     public static float[] mareo() {
         if (Estado.cordura >= 75 || Estado.desmayo > 0) {
             return null;
         }
-        float fuerza = 2 + 8 * (75 - Estado.cordura) / 75f;
+        float grados = 1.5f + 10 * (75 - Estado.cordura) / 75f;
         double s = System.currentTimeMillis() % 1_000_000L / 1000.0;
-        return new float[]{(float) (Math.sin(s * 0.7) + 0.4 * Math.sin(s * 0.23)) * fuerza,
-                (float) Math.sin(s * 0.47 + 1) * fuerza * 0.55f};
+        return new float[]{(float) (Math.sin(s * 0.7) + 0.4 * Math.sin(s * 0.23)) * grados,
+                (float) Math.sin(s * 0.47 + 1) * grados * 0.55f};
     }
 
-    /** Sombra morada que late en los bordes. */
+    /** Cuánto se abre y se cierra la vista (1 = normal). */
+    public static double vista() {
+        if (Estado.cordura >= 45 || Estado.desmayo > 0) {
+            return 1;
+        }
+        double s = System.currentTimeMillis() % 1_000_000L / 1000.0;
+        return 1 + Math.sin(s * 1.3) * 0.14 * (45 - Estado.cordura) / 45.0;
+    }
+
     static void dibujar(DrawContext d, int ancho, int alto) {
         if (Estado.cordura >= 90) {
             return;
         }
-        float fuerza = 0.35f + 0.65f * (90 - Estado.cordura) / 90f;
-        float latido = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 350.0);
+        if (System.currentTimeMillis() < apagonHasta) {
+            d.fill(0, 0, ancho, alto, 0xF8000000);
+        }
+        // Sombra morada que late en los bordes.
+        float latido = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / (420.0 - 250 * fuerza()));
         int pasos = 12;
         for (int i = 0; i < pasos; i++) {
-            int alfa = (int) (220 * fuerza * latido * (pasos - i) / pasos);
+            int alfa = (int) (230 * (0.25f + 0.75f * fuerza()) * latido * (pasos - i) / pasos);
             int color = alfa << 24 | 0x1A0028;
             int g = Math.max(4, alto / 48);
             int a = i * g;
@@ -123,6 +170,5 @@ public class Cordura {
             d.fill(a, a + g, a + g, alto - a - g, color);
             d.fill(ancho - a - g, a + g, ancho - a, alto - a - g, color);
         }
-        dibujarCara(d, ancho, alto);
     }
 }

@@ -28,5 +28,17 @@
    "ascendancy:sanity/drone"
   ],
   "subtitle": "subtitles.ascendancy.drone"
+ },
+ "sanity.knock": {
+  "sounds": [
+   "ascendancy:sanity/knock"
+  ],
+  "subtitle": "subtitles.ascendancy.knock"
+ },
+ "sanity.growl": {
+  "sounds": [
+   "ascendancy:sanity/growl"
+  ],
+  "subtitle": "subtitles.ascendancy.growl"
  }
 }

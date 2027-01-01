@@ -17,6 +17,7 @@
   "SprintMixin",
   "CameraMixin",
   "InputMixin",
-  "SplashMixin"
+  "SplashMixin",
+  "VistaMixin"
  ]
 }

@@ -48,5 +48,7 @@
  "subtitles.ascendancy.whispers": "Whispers",
  "subtitles.ascendancy.footsteps": "Footsteps behind you",
  "subtitles.ascendancy.breathing": "Breathing",
- "subtitles.ascendancy.drone": "Low hum"
+ "subtitles.ascendancy.drone": "Low hum",
+ "subtitles.ascendancy.knock": "Knocking",
+ "subtitles.ascendancy.growl": "Growling"
 }

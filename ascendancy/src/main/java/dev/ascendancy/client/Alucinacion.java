@@ -57,7 +57,7 @@ public class Alucinacion extends EndermanEntity {
             actual.vigilar(mc);
             return;
         }
-        if (Estado.cordura >= 55 || --espera > 0) {
+        if (Estado.cordura >= 45 || --espera > 0) {
             return;
         }
         Random azar = mc.player.getRandom();
@@ -113,7 +113,7 @@ public class Alucinacion extends EndermanEntity {
         if (mc.player.getRotationVec(1f).dotProduct(hacia.normalize()) > 0.985) {
             mirado++;
         }
-        if (++vida > 160 || mirado > 30 || distancia < 4 || Estado.cordura >= 55) {
+        if (++vida > 160 || mirado > 30 || distancia < 4 || Estado.cordura >= 45) {
             for (int i = 0; i < 24; i++) {
                 mc.world.addParticle(ParticleTypes.PORTAL, getParticleX(0.6), getRandomBodyY() - 0.25, getParticleZ(0.6),
                         MathHelper.nextDouble(random, -1, 1), -random.nextDouble(), MathHelper.nextDouble(random, -1, 1));
