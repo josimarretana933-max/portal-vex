@@ -8,13 +8,14 @@ import net.minecraft.util.Identifier;
 
 public class Red {
     /** Servidor a cliente: protagonista activo, resistencia y carga. */
-    public record Estado(int activo, float resistencia, float carga, boolean agotado) implements CustomPayload {
+    public record Estado(int activo, float resistencia, float carga, boolean agotado, int desmayo) implements CustomPayload {
         public static final Id<Estado> ID = new Id<>(Identifier.of(Ascendancy.ID, "estado"));
         public static final PacketCodec<RegistryByteBuf, Estado> CODEC = PacketCodec.tuple(
                 PacketCodecs.VAR_INT, Estado::activo,
                 PacketCodecs.FLOAT, Estado::resistencia,
                 PacketCodecs.FLOAT, Estado::carga,
                 PacketCodecs.BOOL, Estado::agotado,
+                PacketCodecs.VAR_INT, Estado::desmayo,
                 Estado::new);
 
         @Override
@@ -64,6 +65,19 @@ public class Red {
                 PacketCodecs.FLOAT, Lista::v0, PacketCodecs.FLOAT, Lista::v1, PacketCodecs.FLOAT, Lista::v2,
                 PacketCodecs.FLOAT, Lista::r0, PacketCodecs.FLOAT, Lista::r1, PacketCodecs.FLOAT, Lista::r2,
                 Lista::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    /** Servidor a cliente: segundos que le quedan desmayado a cada uno. */
+    public record Desmayos(int a, int b, int c) implements CustomPayload {
+        public static final Id<Desmayos> ID = new Id<>(Identifier.of(Ascendancy.ID, "desmayos"));
+        public static final PacketCodec<RegistryByteBuf, Desmayos> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, Desmayos::a, PacketCodecs.VAR_INT, Desmayos::b,
+                PacketCodecs.VAR_INT, Desmayos::c, Desmayos::new);
 
         @Override
         public Id<? extends CustomPayload> getId() {

@@ -9,6 +9,13 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -37,6 +44,9 @@ public class Personajes {
     public static final int CAMBIO = 24;
     public static final int BAJADA = 36;
     public static final int FIN = 60;
+    /** Desmayo por hambre: 2 minutos. Al despertar queda con 3 muslos. */
+    private static final int DESMAYO = 2400;
+    private static final int COMIDA_AL_DESPERTAR = 6;
     public static final String[] NOMBRES = {"Adventurer", "Warrior", "Scholar"};
     private static final Identifier CANSADO = Identifier.of(Ascendancy.ID, "cansado");
     private static final AttachmentType<NbtCompound> DATOS = AttachmentRegistry.<NbtCompound>builder()
@@ -73,7 +83,19 @@ public class Personajes {
         PayloadTypeRegistry.playS2C().register(Red.Transicion.ID, Red.Transicion.CODEC);
         // Nadie recibe daño mientras la cámara está viajando.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entidad, fuente, cantidad) ->
-                !(entidad instanceof ServerPlayerEntity j && temporal(j).cambiando >= 0));
+                !(entidad instanceof ServerPlayerEntity j && (temporal(j).cambiando >= 0
+                        || desmayado(j) && !fuente.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY))));
+        PayloadTypeRegistry.playS2C().register(Red.Desmayos.ID, Red.Desmayos.CODEC);
+        // Desmayado no se puede hacer nada.
+        AttackBlockCallback.EVENT.register((jugador, mundo, mano, pos, lado) ->
+                jugador instanceof ServerPlayerEntity j && desmayado(j) ? ActionResult.FAIL : ActionResult.PASS);
+        UseBlockCallback.EVENT.register((jugador, mundo, mano, golpe) ->
+                jugador instanceof ServerPlayerEntity j && desmayado(j) ? ActionResult.FAIL : ActionResult.PASS);
+        UseEntityCallback.EVENT.register((jugador, mundo, mano, objetivo, golpe) ->
+                jugador instanceof ServerPlayerEntity j && desmayado(j) ? ActionResult.FAIL : ActionResult.PASS);
+        UseItemCallback.EVENT.register((jugador, mundo, mano) ->
+                jugador instanceof ServerPlayerEntity j && desmayado(j)
+                        ? TypedActionResult.fail(j.getStackInHand(mano)) : TypedActionResult.pass(ItemStack.EMPTY));
         PayloadTypeRegistry.playC2S().register(Red.Cambiar.ID, Red.Cambiar.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Red.Cambiar.ID, (paquete, contexto) ->
                 cambiar(contexto.player(), paquete.destino()));
@@ -88,10 +110,14 @@ public class Personajes {
                 d.putFloat("res", 100);
                 d.putFloat("carga", 0);
                 d.putBoolean("agotado", false);
+                d.putInt("desmayo", 0);
             }
             temporal(nuevo).enviado = "";
         });
         AttackEntityCallback.EVENT.register((jugador, mundo, mano, objetivo, golpe) -> {
+            if (jugador instanceof ServerPlayerEntity j && desmayado(j)) {
+                return ActionResult.FAIL;
+            }
             if (jugador instanceof ServerPlayerEntity j && objetivo instanceof LivingEntity
                     && j.getAttackCooldownProgress(0.5f) > 0.9f) {
                 NbtCompound d = datos(j);
@@ -170,15 +196,40 @@ public class Personajes {
             }
         }
 
+        int desmayo = d.getInt("desmayo");
+        if (j.isCreative() || j.isSpectator()) {
+            desmayo = 0;
+        } else if (desmayo > 0) {
+            if (--desmayo == 0) {
+                j.getHungerManager().setFoodLevel(COMIDA_AL_DESPERTAR);
+            }
+        } else if (j.isAlive() && t.cambiando < 0 && j.getHungerManager().getFoodLevel() <= 0) {
+            desmayo = DESMAYO;
+            j.stopRiding();
+            j.closeHandledScreen();
+            j.setSprinting(false);
+        }
+        d.putInt("desmayo", desmayo);
+        int segundos = (desmayo + 19) / 20;
+
         int activo = d.getInt("activo");
-        String clave = activo + " " + (int) res + " " + (int) d.getFloat("carga") + " " + agotado;
+        String clave = activo + " " + (int) res + " " + (int) d.getFloat("carga") + " " + agotado + " " + segundos;
         if (!clave.equals(t.enviado) && ServerPlayNetworking.canSend(j, Red.Estado.ID)) {
-            ServerPlayNetworking.send(j, new Red.Estado(activo, res, d.getFloat("carga"), agotado));
+            ServerPlayNetworking.send(j, new Red.Estado(activo, res, d.getFloat("carga"), agotado, segundos));
             t.enviado = clave;
         }
     }
 
     /** Se puede pedir en cualquier momento, también en pleno combate. */
+    private static boolean desmayado(ServerPlayerEntity j) {
+        return datos(j).getInt("desmayo") > 0;
+    }
+
+    private static int restante(ServerPlayerEntity j, NbtCompound p) {
+        long pasado = j.server.getOverworld().getTime() - p.getLong("guardado");
+        return (int) Math.max(0, p.getInt("desmayo") - pasado);
+    }
+
     private static void listar(ServerPlayerEntity j) {
         NbtCompound d = datos(j);
         float[] vida = {1, 1, 1};
@@ -193,6 +244,12 @@ public class Personajes {
                 res[i] = p.getFloat("res") / 100;
             }
         }
+        int[] seg = new int[3];
+        for (int i = 0; i < NOMBRES.length; i++) {
+            int ticks = i == d.getInt("activo") ? d.getInt("desmayo") : restante(j, d.getCompound("p" + i));
+            seg[i] = (ticks + 19) / 20;
+        }
+        ServerPlayNetworking.send(j, new Red.Desmayos(seg[0], seg[1], seg[2]));
         ServerPlayNetworking.send(j, new Red.Lista(vida[0], vida[1], vida[2], res[0], res[1], res[2]));
     }
 
@@ -249,6 +306,9 @@ public class Personajes {
         p.putFloat("caida", j.fallDistance);
         p.putFloat("res", d.getFloat("res"));
         p.putFloat("carga", d.getFloat("carga"));
+        // El desmayo sigue contando aunque se juegue con otro.
+        p.putInt("desmayo", d.getInt("desmayo"));
+        p.putLong("guardado", j.server.getOverworld().getTime());
         return p;
     }
 
@@ -311,6 +371,11 @@ public class Personajes {
         d.putFloat("res", existe ? p.getFloat("res") : 100);
         d.putFloat("carga", p.getFloat("carga"));
         d.putBoolean("agotado", false);
+        int desmayo = restante(j, p);
+        if (desmayo == 0 && p.getInt("desmayo") > 0) {
+            j.getHungerManager().setFoodLevel(COMIDA_AL_DESPERTAR);
+        }
+        d.putInt("desmayo", desmayo);
         j.playerScreenHandler.syncState();
     }
 }

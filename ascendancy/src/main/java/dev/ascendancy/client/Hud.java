@@ -54,6 +54,19 @@ public class Hud {
         return total;
     }
 
+    private static void desmayo(DrawContext d, MinecraftClient mc) {
+        int cx = d.getScaledWindowWidth() / 2;
+        int cy = d.getScaledWindowHeight() / 2;
+        d.fill(0, 0, cx * 2 + 2, cy * 2 + 2, 0xFF000000);
+        d.drawCenteredTextWithShadow(mc.textRenderer, suave(Text.translatable("gui.ascendancy.fainted")), cx, cy - 30, 0xE8E0D0);
+        d.getMatrices().push();
+        d.getMatrices().translate(cx, cy - 12, 0);
+        d.getMatrices().scale(2.5f, 2.5f, 1f);
+        d.drawCenteredTextWithShadow(mc.textRenderer, suave(Text.literal(Estado.reloj(Estado.desmayo))), 0, 0, 0xFFFFFF);
+        d.getMatrices().pop();
+        d.drawCenteredTextWithShadow(mc.textRenderer, suave(Text.translatable("gui.ascendancy.fainted_hint")), cx, cy + 24, 0x8890A0);
+    }
+
     public static void dibujar(DrawContext d) {
         MinecraftClient mc = MinecraftClient.getInstance();
         PlayerEntity j = mc.player;
@@ -62,6 +75,10 @@ public class Hud {
         }
         if (Transicion.activa()) {
             Transicion.dibujar(d);
+            return;
+        }
+        if (Estado.desmayo > 0) {
+            desmayo(d, mc);
             return;
         }
         if (mc.options.hudHidden || j.isSpectator()) {

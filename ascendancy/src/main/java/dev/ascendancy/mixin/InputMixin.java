@@ -1,5 +1,6 @@
 package dev.ascendancy.mixin;
 
+import dev.ascendancy.client.Estado;
 import dev.ascendancy.client.Transicion;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.input.KeyboardInput;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class InputMixin extends Input {
     @Inject(method = "tick", at = @At("TAIL"))
     private void ascendancy$quieto(boolean lento, float factor, CallbackInfo info) {
-        if (Transicion.activa()) {
+        if (Transicion.activa() || Estado.desmayo > 0) {
             movementForward = 0;
             movementSideways = 0;
             jumping = false;

@@ -26,5 +26,11 @@
  "gui.ascendancy.guias": "Guides",
  "gui.ascendancy.misiones": "Missions",
  "gui.ascendancy.active": "Active",
- "gui.ascendancy.wheel_hint": "Release to switch"
+ "gui.ascendancy.wheel_hint": "Release to switch",
+ "gui.ascendancy.status": "Status:",
+ "gui.ascendancy.crafting": "Crafting",
+ "gui.ascendancy.inventory": "Inventory",
+ "gui.ascendancy.recipes": "Recipes",
+ "gui.ascendancy.fainted": "You fainted from hunger",
+ "gui.ascendancy.fainted_hint": "Press V to switch character"
 }

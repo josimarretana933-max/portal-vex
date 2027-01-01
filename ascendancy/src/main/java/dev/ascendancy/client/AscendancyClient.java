@@ -25,11 +25,26 @@ public class AscendancyClient implements ClientModInitializer {
             Estado.resistencia = paquete.resistencia();
             Estado.carga = paquete.carga();
             Estado.agotado = paquete.agotado();
+            Estado.desmayo = paquete.desmayo();
         });
         ClientPlayNetworking.registerGlobalReceiver(Red.Transicion.ID, (paquete, contexto) -> Transicion.empezar());
         ClientPlayNetworking.registerGlobalReceiver(Red.Lista.ID, (paquete, contexto) -> {
             Estado.vidas = new float[]{paquete.v0(), paquete.v1(), paquete.v2()};
             Estado.resistencias = new float[]{paquete.r0(), paquete.r1(), paquete.r2()};
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Red.Desmayos.ID, (paquete, contexto) ->
+                Estado.desmayos = new int[]{paquete.a(), paquete.b(), paquete.c()});
+        ClientTickEvents.START_CLIENT_TICK.register(cliente -> {
+            if (cliente.player == null || Estado.desmayo <= 0) {
+                return;
+            }
+            for (KeyBinding k : new KeyBinding[]{cliente.options.attackKey, cliente.options.useKey,
+                    cliente.options.dropKey, cliente.options.inventoryKey, cliente.options.swapHandsKey}) {
+                while (k.wasPressed()) {
+                    // Desmayado: la tecla se descarta.
+                }
+                k.setPressed(false);
+            }
         });
         HudRenderCallback.EVENT.register((dibujo, tiempo) -> Hud.dibujar(dibujo));
         ClientTickEvents.END_CLIENT_TICK.register(cliente -> {

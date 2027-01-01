@@ -10,6 +10,13 @@ public class Estado {
     public static float carga = 0;
     public static boolean agotado = false;
 
+    public static int desmayo = 0;
+    public static int[] desmayos = {0, 0, 0};
+
+    public static String reloj(int segundos) {
+        return segundos / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", segundos % 60);
+    }
+
     public static float[] vidas = {1, 1, 1};
     public static float[] resistencias = {1, 1, 1};
 

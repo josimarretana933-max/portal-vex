@@ -62,6 +62,10 @@ public class Selector extends Screen {
             d.drawCenteredTextWithShadow(textRenderer, nombre, x, y + 30, marcado ? 0xFFE39A : 0xFFFFFF);
             barra(d, "barra_roja", x - 18, y + 10, Estado.vidas[i]);
             barra(d, "barra_gris", x - 18, y + 17, Estado.resistencias[i]);
+            if (Estado.desmayos[i] > 0) {
+                d.drawCenteredTextWithShadow(textRenderer,
+                        Hud.suave(Text.literal(Estado.reloj(Estado.desmayos[i]))), x, y - 30, 0xFF7070);
+            }
             if (i == Estado.activo) {
                 d.drawCenteredTextWithShadow(textRenderer,
                         Hud.suave(Text.translatable("gui.ascendancy.active")), x, y + 40, 0x55FF99);
