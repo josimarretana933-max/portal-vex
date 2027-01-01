@@ -16,5 +16,15 @@
  "item.ascendancy.stone_fragment": "Fragmento de roca",
  "tooltip.ascendancy.bronze_coin": "30 = 1 moneda de plata",
  "tooltip.ascendancy.silver_coin": "30 = 1 moneda de oro",
- "message.ascendancy.weak_pick": "Tu pico no aguanta este mineral"
+ "message.ascendancy.weak_pick": "Tu pico no aguanta este mineral",
+ "key.ascendancy.cambiar": "Cambiar de protagonista",
+ "message.ascendancy.en_combate": "No puedes cambiar en pleno combate",
+ "message.ascendancy.peligro": "No puedes cambiar ahora",
+ "message.ascendancy.hambre": "Tienes hambre...",
+ "message.ascendancy.pronto": "Disponible más adelante",
+ "gui.ascendancy.estado": "Libre",
+ "gui.ascendancy.perfil": "Perfil",
+ "gui.ascendancy.crafteo": "Crafteo 2x2",
+ "gui.ascendancy.guias": "Guías",
+ "gui.ascendancy.misiones": "Misiones"
 }

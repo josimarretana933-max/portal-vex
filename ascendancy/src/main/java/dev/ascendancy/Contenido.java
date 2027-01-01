@@ -26,6 +26,9 @@ import java.util.List;
 public class Contenido {
     private static final List<Item> TODOS = new ArrayList<>();
     public static Item FRAGMENTO;
+    public static Item ORO;
+    public static Item PLATA;
+    public static Item BRONCE;
     private static Item icono;
 
     static Identifier id(String nombre) {
@@ -66,9 +69,10 @@ public class Contenido {
     }
 
     public static void registrar() {
-        icono = moneda("gold_coin", false);
-        moneda("silver_coin", true);
-        moneda("bronze_coin", true);
+        ORO = moneda("gold_coin", false);
+        icono = ORO;
+        PLATA = moneda("silver_coin", true);
+        BRONCE = moneda("bronze_coin", true);
         bloque("silver_ore", Blocks.IRON_ORE);
         bloque("deepslate_silver_ore", Blocks.DEEPSLATE_IRON_ORE);
         bloque("bronze_ore", Blocks.IRON_ORE);

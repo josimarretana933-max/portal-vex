@@ -1,14 +1,47 @@
 package dev.ascendancy.client;
 
+import dev.ascendancy.Red;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
 
 public class AscendancyClient implements ClientModInitializer {
     private static boolean vista = false;
 
     @Override
     public void onInitializeClient() {
+        KeyBinding cambiar = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.ascendancy.cambiar", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "itemGroup.ascendancy"));
+        ClientPlayNetworking.registerGlobalReceiver(Red.Estado.ID, (paquete, contexto) -> {
+            Estado.activo = paquete.activo();
+            Estado.resistencia = paquete.resistencia();
+            Estado.carga = paquete.carga();
+            Estado.agotado = paquete.agotado();
+        });
+        HudRenderCallback.EVENT.register((dibujo, tiempo) -> Hud.dibujar(dibujo));
+        ClientTickEvents.END_CLIENT_TICK.register(cliente -> {
+            if (cliente.player == null) {
+                return;
+            }
+            while (cambiar.wasPressed()) {
+                ClientPlayNetworking.send(new Red.Cambiar());
+            }
+            if (Estado.agotado && cliente.player.isSprinting()) {
+                cliente.player.setSprinting(false);
+            }
+            // En supervivencia se usa el inventario propio; en creativo queda el original.
+            if (cliente.currentScreen instanceof InventoryScreen && !cliente.player.isCreative()) {
+                cliente.setScreen(new Inventario(cliente.player));
+            }
+        });
         ScreenEvents.AFTER_INIT.register((cliente, pantalla, ancho, alto) -> {
             if (!vista && pantalla instanceof TitleScreen) {
                 vista = true;

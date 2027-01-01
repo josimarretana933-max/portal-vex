@@ -3,9 +3,16 @@
  "package": "dev.ascendancy.mixin",
  "compatibilityLevel": "JAVA_21",
  "mixins": [
-  "ApplyBonusMixin"
+  "ApplyBonusMixin",
+  "PlayerDamageMixin"
  ],
  "injectors": {
   "defaultRequire": 1
- }
+ },
+ "client": [
+  "HudMixin",
+  "SkinMixin",
+  "SlotAccessor",
+  "SprintMixin"
+ ]
 }

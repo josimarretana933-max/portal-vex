@@ -1,9 +1,9 @@
 {
  "schemaVersion": 1,
  "id": "ascendancy",
- "version": "0.1.0",
+ "version": "0.2.0",
  "name": "ASCENDANCY",
- "description": "Conversión total RPG. Fase 1: base.",
+ "description": "Conversión total RPG. Fase 2: protagonistas, HUD e inventario.",
  "environment": "*",
  "icon": "assets/ascendancy/icon.png",
  "entrypoints": {
