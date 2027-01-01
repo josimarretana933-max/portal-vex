@@ -42,5 +42,6 @@
  "gui.ascendancy.leg": "Broken leg %s",
  "gui.ascendancy.died": "You died",
  "gui.ascendancy.wake_bed": "Wake up in bed",
- "gui.ascendancy.wake_ruins": "Wake up at the ruin"
+ "gui.ascendancy.wake_ruins": "Wake up at the ruin",
+ "message.ascendancy.no_sleep": "You haven't slept in days..."
 }

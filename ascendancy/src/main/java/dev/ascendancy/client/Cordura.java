@@ -13,27 +13,27 @@ public class Cordura {
 
     static void tick(MinecraftClient mc) {
         int c = Estado.cordura;
-        if (c >= 70 || mc.isPaused() || Estado.desmayo > 0) {
+        if (c >= 90 || mc.isPaused() || Estado.desmayo > 0) {
             return;
         }
-        if (mc.player.getRandom().nextInt(120 + c * 6) == 0) {
-            SoundEvent ruido = RUIDOS[mc.player.getRandom().nextInt(c < 40 ? RUIDOS.length : 1)];
-            mc.getSoundManager().play(PositionedSoundInstance.master(ruido, 0.6f + mc.player.getRandom().nextFloat() * 0.4f, 0.6f));
+        if (mc.player.getRandom().nextInt(50 + c * 3) == 0) {
+            SoundEvent ruido = RUIDOS[mc.player.getRandom().nextInt(c < 60 ? RUIDOS.length : 2)];
+            mc.getSoundManager().play(PositionedSoundInstance.master(ruido, 0.6f + mc.player.getRandom().nextFloat() * 0.4f, 1f));
         }
     }
 
     /** Sombra morada que late en los bordes. */
     static void dibujar(DrawContext d, int ancho, int alto) {
-        if (Estado.cordura >= 70) {
+        if (Estado.cordura >= 90) {
             return;
         }
-        float fuerza = (70 - Estado.cordura) / 70f;
+        float fuerza = 0.35f + 0.65f * (90 - Estado.cordura) / 90f;
         float latido = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 350.0);
         int pasos = 12;
         for (int i = 0; i < pasos; i++) {
-            int alfa = (int) (150 * fuerza * latido * (pasos - i) / pasos);
+            int alfa = (int) (220 * fuerza * latido * (pasos - i) / pasos);
             int color = alfa << 24 | 0x1A0028;
-            int g = 4;
+            int g = Math.max(4, alto / 48);
             int a = i * g;
             d.fill(a, a, ancho - a, a + g, color);
             d.fill(a, alto - a - g, ancho - a, alto - a, color);

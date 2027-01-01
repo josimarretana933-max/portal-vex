@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  " S ",
+  "SCS",
+  " S "
+ ],
+ "key": {
+  "S": {
+   "item": "ascendancy:silver_ingot"
+  },
+  "C": {
+   "item": "ascendancy:bronze_coin"
+  }
+ },
+ "result": {
+  "id": "ascendancy:silver_coin",
+  "count": 1
+ }
+}

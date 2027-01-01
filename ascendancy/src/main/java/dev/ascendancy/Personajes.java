@@ -77,6 +77,7 @@ public class Personajes {
         int destino;
         boolean enRuina;
         String cuerpo = "";
+        long hora = -1;
         String enviado = "";
     }
 
@@ -294,13 +295,20 @@ public class Personajes {
             j.setSprinting(false);
         }
 
+        // Se cuenta con la hora del mundo, así /time add también vale.
+        long hora = j.server.getOverworld().getTimeOfDay();
+        long avance = t.hora < 0 ? 0 : Math.max(0, hora - t.hora);
+        t.hora = hora;
         int despierto = d.getInt("despierto");
-        float cordura = d.contains("cordura") ? d.getFloat("cordura") : 100;
         if (libre || j.getSleepTimer() >= 90) {
             despierto = 0;
-            cordura = 100;
-        } else if (++despierto > AGUANTE_SIN_DORMIR) {
-            cordura = Math.max(0, cordura - 100f / 24000);
+        } else {
+            despierto = (int) Math.min(AGUANTE_SIN_DORMIR + 24000L, despierto + avance);
+        }
+        float cordura = 100 - Math.max(0, despierto - AGUANTE_SIN_DORMIR) * 100f / 24000;
+        float antes = d.contains("cordura") ? d.getFloat("cordura") : 100;
+        if (antes >= 90 && cordura < 90) {
+            j.sendMessage(Text.translatable("message.ascendancy.no_sleep"), true);
         }
         d.putInt("despierto", despierto);
         d.putFloat("cordura", cordura);
@@ -313,11 +321,7 @@ public class Personajes {
         }
     }
 
-    private static boolean esMoneda(ItemStack s) {
-        return s.isOf(Contenido.ORO) || s.isOf(Contenido.PLATA) || s.isOf(Contenido.BRONCE);
-    }
-
-    /** Guarda todo menos las monedas, para poder pagar la recuperación. */
+    /** Todo se pierde, monedas incluidas: se queda esperando en la ruina. */
     private static void perderCosas(ServerPlayerEntity j) {
         if (j.getWorld().getGameRules().getBoolean(GameRules.KEEP_INVENTORY)) {
             return;
@@ -327,7 +331,7 @@ public class Personajes {
         NbtList guardado = d.getList(clave, NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < j.getInventory().size(); i++) {
             ItemStack s = j.getInventory().getStack(i);
-            if (!s.isEmpty() && !esMoneda(s)
+            if (!s.isEmpty()
                     && !EnchantmentHelper.hasAnyEnchantmentsWith(s, EnchantmentEffectComponentTypes.PREVENT_EQUIPMENT_DROP)) {
                 guardado.add(s.encode(j.getRegistryManager()));
                 j.getInventory().setStack(i, ItemStack.EMPTY);
