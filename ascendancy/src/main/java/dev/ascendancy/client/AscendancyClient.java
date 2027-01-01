@@ -27,6 +27,10 @@ public class AscendancyClient implements ClientModInitializer {
             Estado.agotado = paquete.agotado();
         });
         ClientPlayNetworking.registerGlobalReceiver(Red.Transicion.ID, (paquete, contexto) -> Transicion.empezar());
+        ClientPlayNetworking.registerGlobalReceiver(Red.Lista.ID, (paquete, contexto) -> {
+            Estado.vidas = new float[]{paquete.v0(), paquete.v1(), paquete.v2()};
+            Estado.resistencias = new float[]{paquete.r0(), paquete.r1(), paquete.r2()};
+        });
         HudRenderCallback.EVENT.register((dibujo, tiempo) -> Hud.dibujar(dibujo));
         ClientTickEvents.END_CLIENT_TICK.register(cliente -> {
             Transicion.tick(cliente);
@@ -34,7 +38,10 @@ public class AscendancyClient implements ClientModInitializer {
                 return;
             }
             while (cambiar.wasPressed()) {
-                ClientPlayNetworking.send(new Red.Cambiar());
+                if (cliente.currentScreen == null && !Transicion.activa()) {
+                    ClientPlayNetworking.send(new Red.Pedir());
+                    cliente.setScreen(new Selector(cambiar));
+                }
             }
             if (Estado.agotado && cliente.player.isSprinting()) {
                 cliente.player.setSprinting(false);

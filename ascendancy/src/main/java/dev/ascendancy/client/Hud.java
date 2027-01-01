@@ -26,7 +26,7 @@ public class Hud {
     }
 
     /** Dibuja una parte (de u0 a u1, en fracción) de una textura hecha a 4x del tamaño pedido. */
-    private static void imagen(DrawContext d, String n, int x, int y, int w, int h, float u0, float u1) {
+    static void imagen(DrawContext d, String n, int x, int y, int w, int h, float u0, float u1) {
         int a = Math.round(w * u0);
         int b = Math.round(w * u1);
         if (b <= a) {
@@ -39,7 +39,7 @@ public class Hud {
         RenderSystem.disableBlend();
     }
 
-    private static void imagen(DrawContext d, String n, int x, int y, int w, int h) {
+    static void imagen(DrawContext d, String n, int x, int y, int w, int h) {
         imagen(d, n, x, y, w, h, 0, 1);
     }
 

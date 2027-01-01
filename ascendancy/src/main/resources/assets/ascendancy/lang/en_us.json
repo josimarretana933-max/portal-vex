@@ -17,12 +17,14 @@
  "tooltip.ascendancy.bronze_coin": "30 = 1 Silver Coin",
  "tooltip.ascendancy.silver_coin": "30 = 1 Gold Coin",
  "message.ascendancy.weak_pick": "Your pickaxe is too weak for this ore",
- "key.ascendancy.cambiar": "Switch Character",
+ "key.ascendancy.cambiar": "Character Wheel",
  "message.ascendancy.hambre": "You're hungry...",
  "message.ascendancy.pronto": "Available later",
  "gui.ascendancy.estado": "Free",
  "gui.ascendancy.perfil": "Profile",
  "gui.ascendancy.crafteo": "2x2 Crafting",
  "gui.ascendancy.guias": "Guides",
- "gui.ascendancy.misiones": "Missions"
+ "gui.ascendancy.misiones": "Missions",
+ "gui.ascendancy.active": "Active",
+ "gui.ascendancy.wheel_hint": "Release to switch"
 }

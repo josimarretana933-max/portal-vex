@@ -10,10 +10,16 @@ public class Estado {
     public static float carga = 0;
     public static boolean agotado = false;
 
+    public static float[] vidas = {1, 1, 1};
+    public static float[] resistencias = {1, 1, 1};
+
     private static final String[] SKINS = {"aventurero", "guerrera", "erudito"};
 
+    public static Identifier textura(int i) {
+        return Identifier.of("ascendancy", "textures/skin/" + SKINS[i] + ".png");
+    }
+
     public static SkinTextures skin() {
-        Identifier textura = Identifier.of("ascendancy", "textures/skin/" + SKINS[activo] + ".png");
-        return new SkinTextures(textura, null, null, null, SkinTextures.Model.WIDE, true);
+        return new SkinTextures(textura(activo), null, null, null, SkinTextures.Model.WIDE, true);
     }
 }

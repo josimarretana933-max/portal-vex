@@ -50,6 +50,7 @@ public class Personajes {
         int racha;
         /** Tick del cambio en curso, o -1. */
         int cambiando = -1;
+        int destino;
         String enviado = "";
     }
 
@@ -74,7 +75,11 @@ public class Personajes {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entidad, fuente, cantidad) ->
                 !(entidad instanceof ServerPlayerEntity j && temporal(j).cambiando >= 0));
         PayloadTypeRegistry.playC2S().register(Red.Cambiar.ID, Red.Cambiar.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(Red.Cambiar.ID, (paquete, contexto) -> cambiar(contexto.player()));
+        ServerPlayNetworking.registerGlobalReceiver(Red.Cambiar.ID, (paquete, contexto) ->
+                cambiar(contexto.player(), paquete.destino()));
+        PayloadTypeRegistry.playC2S().register(Red.Pedir.ID, Red.Pedir.CODEC);
+        PayloadTypeRegistry.playS2C().register(Red.Lista.ID, Red.Lista.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Red.Pedir.ID, (paquete, contexto) -> listar(contexto.player()));
         ServerPlayConnectionEvents.JOIN.register((manejador, envio, servidor) -> temporal(manejador.player).enviado = "");
         ServerPlayConnectionEvents.DISCONNECT.register((manejador, servidor) -> TEMPORALES.remove(manejador.player.getUuid()));
         ServerPlayerEvents.AFTER_RESPAWN.register((viejo, nuevo, vivo) -> {
@@ -174,13 +179,32 @@ public class Personajes {
     }
 
     /** Se puede pedir en cualquier momento, también en pleno combate. */
-    private static void cambiar(ServerPlayerEntity j) {
+    private static void listar(ServerPlayerEntity j) {
+        NbtCompound d = datos(j);
+        float[] vida = {1, 1, 1};
+        float[] res = {1, 1, 1};
+        for (int i = 0; i < NOMBRES.length; i++) {
+            if (i == d.getInt("activo")) {
+                vida[i] = j.getHealth() / j.getMaxHealth();
+                res[i] = d.getFloat("res") / 100;
+            } else if (d.contains("p" + i)) {
+                NbtCompound p = d.getCompound("p" + i);
+                vida[i] = p.getFloat("salud") / j.getMaxHealth();
+                res[i] = p.getFloat("res") / 100;
+            }
+        }
+        ServerPlayNetworking.send(j, new Red.Lista(vida[0], vida[1], vida[2], res[0], res[1], res[2]));
+    }
+
+    private static void cambiar(ServerPlayerEntity j, int destino) {
         Temporal t = temporal(j);
         if (!j.isAlive() || j.isSpectator() || j.isSleeping() || t.cambiando >= 0
+                || destino < 0 || destino >= NOMBRES.length || destino == datos(j).getInt("activo")
                 || !ServerPlayNetworking.canSend(j, Red.Transicion.ID)) {
             return;
         }
         t.cambiando = 0;
+        t.destino = destino;
         ServerPlayNetworking.send(j, new Red.Transicion());
     }
 
@@ -190,7 +214,7 @@ public class Personajes {
         j.closeHandledScreen();
         NbtCompound d = datos(j);
         int actual = d.getInt("activo");
-        int nuevo = (actual + 1) % NOMBRES.length;
+        int nuevo = t.destino;
         j.stopRiding();
         d.put("p" + actual, guardar(j, d));
         cargar(j, d, d.getCompound("p" + nuevo), d.contains("p" + nuevo));

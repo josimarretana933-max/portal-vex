@@ -34,10 +34,36 @@ public class Red {
         }
     }
 
-    /** Cliente a servidor: cambiar de protagonista. */
-    public record Cambiar() implements CustomPayload {
+    /** Cliente a servidor: cambiar al protagonista elegido. */
+    public record Cambiar(int destino) implements CustomPayload {
         public static final Id<Cambiar> ID = new Id<>(Identifier.of(Ascendancy.ID, "cambiar"));
-        public static final PacketCodec<RegistryByteBuf, Cambiar> CODEC = PacketCodec.unit(new Cambiar());
+        public static final PacketCodec<RegistryByteBuf, Cambiar> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, Cambiar::destino, Cambiar::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    /** Cliente a servidor: pedir cómo están los tres. */
+    public record Pedir() implements CustomPayload {
+        public static final Id<Pedir> ID = new Id<>(Identifier.of(Ascendancy.ID, "pedir"));
+        public static final PacketCodec<RegistryByteBuf, Pedir> CODEC = PacketCodec.unit(new Pedir());
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    /** Servidor a cliente: vida y resistencia (de 0 a 1) de cada uno. */
+    public record Lista(float v0, float v1, float v2, float r0, float r1, float r2) implements CustomPayload {
+        public static final Id<Lista> ID = new Id<>(Identifier.of(Ascendancy.ID, "lista"));
+        public static final PacketCodec<RegistryByteBuf, Lista> CODEC = PacketCodec.tuple(
+                PacketCodecs.FLOAT, Lista::v0, PacketCodecs.FLOAT, Lista::v1, PacketCodecs.FLOAT, Lista::v2,
+                PacketCodecs.FLOAT, Lista::r0, PacketCodecs.FLOAT, Lista::r1, PacketCodecs.FLOAT, Lista::r2,
+                Lista::new);
 
         @Override
         public Id<? extends CustomPayload> getId() {
