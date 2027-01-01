@@ -37,7 +37,7 @@ public class Personajes {
     public static final int CAMBIO = 24;
     public static final int BAJADA = 36;
     public static final int FIN = 60;
-    public static final String[] NOMBRES = {"Aventurero", "Guerrera", "Erudito"};
+    public static final String[] NOMBRES = {"Adventurer", "Warrior", "Scholar"};
     private static final Identifier CANSADO = Identifier.of(Ascendancy.ID, "cansado");
     private static final AttachmentType<NbtCompound> DATOS = AttachmentRegistry.<NbtCompound>builder()
             .persistent(NbtCompound.CODEC)

@@ -20,7 +20,7 @@ public class Inventario extends HandledScreen<PlayerScreenHandler> {
     private boolean crafteo = false;
 
     public Inventario(PlayerEntity jugador) {
-        super(jugador.playerScreenHandler, jugador.getInventory(), Text.literal("Inventario"));
+        super(jugador.playerScreenHandler, jugador.getInventory(), Text.literal("Inventory"));
         backgroundWidth = 292;
         backgroundHeight = 176;
     }
