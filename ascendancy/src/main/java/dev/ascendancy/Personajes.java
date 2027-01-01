@@ -2,6 +2,7 @@ package dev.ascendancy;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -21,7 +22,6 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -33,6 +33,10 @@ import java.util.UUID;
 
 /** Los tres protagonistas y su resistencia. */
 public class Personajes {
+    /** Momentos del cambio, en ticks: teletransporte, inicio de la bajada y final. */
+    public static final int CAMBIO = 24;
+    public static final int BAJADA = 36;
+    public static final int FIN = 60;
     public static final String[] NOMBRES = {"Aventurero", "Guerrera", "Erudito"};
     private static final Identifier CANSADO = Identifier.of(Ascendancy.ID, "cansado");
     private static final AttachmentType<NbtCompound> DATOS = AttachmentRegistry.<NbtCompound>builder()
@@ -44,7 +48,8 @@ public class Personajes {
         int quieto;
         int ultimoGolpe = -1000;
         int racha;
-        int ultimoCambio = -1000;
+        /** Tick del cambio en curso, o -1. */
+        int cambiando = -1;
         String enviado = "";
     }
 
@@ -64,6 +69,10 @@ public class Personajes {
 
     public static void registrar() {
         PayloadTypeRegistry.playS2C().register(Red.Estado.ID, Red.Estado.CODEC);
+        PayloadTypeRegistry.playS2C().register(Red.Transicion.ID, Red.Transicion.CODEC);
+        // Nadie recibe daño mientras la cámara está viajando.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entidad, fuente, cantidad) ->
+                !(entidad instanceof ServerPlayerEntity j && temporal(j).cambiando >= 0));
         PayloadTypeRegistry.playC2S().register(Red.Cambiar.ID, Red.Cambiar.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Red.Cambiar.ID, (paquete, contexto) -> cambiar(contexto.player()));
         ServerPlayConnectionEvents.JOIN.register((manejador, envio, servidor) -> temporal(manejador.player).enviado = "");
@@ -145,6 +154,17 @@ public class Personajes {
             j.setSprinting(false);
         }
 
+        if (t.cambiando >= 0) {
+            t.cambiando++;
+            if (t.cambiando == CAMBIO) {
+                if (j.isAlive() && !j.isSpectator()) {
+                    relevar(j);
+                }
+            } else if (t.cambiando >= FIN) {
+                t.cambiando = -1;
+            }
+        }
+
         int activo = d.getInt("activo");
         String clave = activo + " " + (int) res + " " + (int) d.getFloat("carga") + " " + agotado;
         if (!clave.equals(t.enviado) && ServerPlayNetworking.canSend(j, Red.Estado.ID)) {
@@ -153,24 +173,21 @@ public class Personajes {
         }
     }
 
+    /** Se puede pedir en cualquier momento, también en pleno combate. */
     private static void cambiar(ServerPlayerEntity j) {
-        if (!j.isAlive() || j.isSpectator() || j.isSleeping()) {
-            return;
-        }
         Temporal t = temporal(j);
-        if (j.age - t.ultimoGolpe < 100) {
-            j.sendMessage(Text.translatable("message.ascendancy.en_combate"), true);
+        if (!j.isAlive() || j.isSpectator() || j.isSleeping() || t.cambiando >= 0
+                || !ServerPlayNetworking.canSend(j, Red.Transicion.ID)) {
             return;
         }
-        if (j.fallDistance > 2 || j.isOnFire()) {
-            j.sendMessage(Text.translatable("message.ascendancy.peligro"), true);
-            return;
-        }
-        if (j.age - t.ultimoCambio < 40) {
-            return;
-        }
-        t.ultimoCambio = j.age;
+        t.cambiando = 0;
+        ServerPlayNetworking.send(j, new Red.Transicion());
+    }
 
+    private static void relevar(ServerPlayerEntity j) {
+        Temporal t = temporal(j);
+        t.racha = 0;
+        j.closeHandledScreen();
         NbtCompound d = datos(j);
         int actual = d.getInt("activo");
         int nuevo = (actual + 1) % NOMBRES.length;
@@ -180,7 +197,6 @@ public class Personajes {
         d.remove("p" + nuevo);
         d.putInt("activo", nuevo);
         t.enviado = "";
-        j.sendMessage(Text.literal(NOMBRES[nuevo]), true);
     }
 
     private static NbtCompound guardar(ServerPlayerEntity j, NbtCompound d) {
@@ -205,6 +221,8 @@ public class Personajes {
             efectos.add(e.writeNbt());
         }
         p.put("efectos", efectos);
+        p.putInt("fuego", j.getFireTicks());
+        p.putFloat("caida", j.fallDistance);
         p.putFloat("res", d.getFloat("res"));
         p.putFloat("carga", d.getFloat("carga"));
         return p;
@@ -251,7 +269,8 @@ public class Personajes {
             z = inicio.getZ() + 0.5;
         }
         j.teleport(mundo, x, y, z, yaw, pitch);
-        j.fallDistance = 0;
+        j.fallDistance = p.getFloat("caida");
+        j.setFireTicks(p.getInt("fuego"));
         j.setAir(j.getMaxAir());
 
         j.experienceProgress = p.getFloat("progreso");

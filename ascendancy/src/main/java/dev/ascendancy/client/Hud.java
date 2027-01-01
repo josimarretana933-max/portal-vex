@@ -1,17 +1,46 @@
 package dev.ascendancy.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ascendancy.Contenido;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
+/** HUD suave: texturas a 4x con filtrado lineal y letra sin píxeles. */
 public class Hud {
-    private static Identifier corazon(String n) {
-        return Identifier.of("ascendancy", "textures/gui/" + n + ".png");
+    private static final Style SUAVE = Style.EMPTY.withFont(Identifier.of("ascendancy", "suave"));
+
+    static Text suave(Text t) {
+        return t.copy().fillStyle(SUAVE);
+    }
+
+    private static Identifier textura(String n) {
+        Identifier id = Identifier.of("ascendancy", "textures/gui/" + n + ".png");
+        MinecraftClient.getInstance().getTextureManager().getTexture(id).setFilter(true, false);
+        return id;
+    }
+
+    /** Dibuja una parte (de u0 a u1, en fracción) de una textura hecha a 4x del tamaño pedido. */
+    private static void imagen(DrawContext d, String n, int x, int y, int w, int h, float u0, float u1) {
+        int a = Math.round(w * u0);
+        int b = Math.round(w * u1);
+        if (b <= a) {
+            return;
+        }
+        Identifier id = textura(n);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        d.drawTexture(id, x + a, y, b - a, h, a * 4f, 0f, (b - a) * 4, h * 4, w * 4, h * 4);
+        RenderSystem.disableBlend();
+    }
+
+    private static void imagen(DrawContext d, String n, int x, int y, int w, int h) {
+        imagen(d, n, x, y, w, h, 0, 1);
     }
 
     static int contar(PlayerEntity j, Item item) {
@@ -28,77 +57,90 @@ public class Hud {
     public static void dibujar(DrawContext d) {
         MinecraftClient mc = MinecraftClient.getInstance();
         PlayerEntity j = mc.player;
-        if (j == null || mc.options.hudHidden || j.isSpectator()) {
+        if (j == null) {
+            return;
+        }
+        if (Transicion.activa()) {
+            Transicion.dibujar(d);
+            return;
+        }
+        if (mc.options.hudHidden || j.isSpectator()) {
             return;
         }
         int ancho = d.getScaledWindowWidth();
         int alto = d.getScaledWindowHeight();
 
         // Barra vertical de 9, a la izquierda.
-        int y0 = alto / 2 - 90;
+        int y0 = alto / 2 - 94;
         for (int i = 0; i < 9; i++) {
-            int y = y0 + i * 20;
+            int y = y0 + i * 21;
             boolean elegida = i == j.getInventory().selectedSlot;
-            d.fill(3, y, 23, y + 20, elegida ? 0xFFF2D27A : 0xFF2F6FD0);
-            d.fill(4, y + 1, 22, y + 19, 0xB0102348);
+            imagen(d, elegida ? "elegida" : "casilla", 3, y, 22, 22);
             ItemStack s = j.getInventory().getStack(i);
-            d.drawItem(s, 5, y + 2);
-            d.drawItemInSlot(mc.textRenderer, s, 5, y + 2);
+            d.drawItem(s, 6, y + 3);
+            d.drawItemInSlot(mc.textRenderer, s, 6, y + 3);
         }
         ItemStack otra = j.getOffHandStack();
         if (!otra.isEmpty()) {
-            d.fill(25, y0 + 160, 45, y0 + 180, 0xB0102348);
-            d.drawItem(otra, 27, y0 + 162);
-            d.drawItemInSlot(mc.textRenderer, otra, 27, y0 + 162);
+            imagen(d, "casilla", 28, y0 + 168, 22, 22);
+            d.drawItem(otra, 31, y0 + 171);
+            d.drawItemInSlot(mc.textRenderer, otra, 31, y0 + 171);
         }
 
         if (!j.isCreative()) {
-            // Corazón rojo grande (vida), azul (habilidad) y gris (resistencia).
+            // Azul (habilidad), rojo (vida) y gris (resistencia).
             int cx = ancho / 2;
-            int base = alto - 6;
-            float vida = Math.min(1, j.getHealth() / j.getMaxHealth());
-            d.drawTexture(corazon("vacio"), cx - 18, base - 30, 36, 30, 0, 0, 18, 15, 18, 15);
-            int filas = (int) Math.ceil(vida * 15);
-            d.drawTexture(corazon("rojo"), cx - 18, base - filas * 2, 36, filas * 2, 0, 15 - filas, 18, filas, 18, 15);
-            String numero = String.valueOf((int) Math.ceil(j.getHealth()));
-            d.drawCenteredTextWithShadow(mc.textRenderer, numero, cx, base - 20, 0xFFFFFF);
+            int x = cx - 100;
+            int y = alto - 25;
+            imagen(d, "adorno", x, y, 200, 22);
+            float carga = Math.max(0, Math.min(1, Estado.carga / 100f));
+            imagen(d, "barra_fondo", x + 15, y + 9, 48, 6);
+            imagen(d, "barra_azul", x + 15, y + 9, 48, 6, 1 - carga, 1);
+            imagen(d, "barra_fondo", x + 137, y + 9, 48, 6);
+            imagen(d, Estado.agotado ? "barra_roja" : "barra_gris", x + 137, y + 9, 48, 6,
+                    0, Math.max(0, Math.min(1, Estado.resistencia / 100f)));
+            imagen(d, "azul", cx - 36, y + 2, 18, 16);
+            imagen(d, "gris", cx + 18, y + 2, 18, 16);
 
-            d.drawTexture(corazon("azul"), cx - 42, base - 22, 18, 15, 0, 0, 18, 15, 18, 15);
-            barra(d, cx - 104, base - 17, Estado.carga / 100f, 0xFF3C8CF0, true);
-            d.drawTexture(corazon("gris"), cx + 24, base - 22, 18, 15, 0, 0, 18, 15, 18, 15);
-            barra(d, cx + 44, base - 17, Estado.resistencia / 100f, Estado.agotado ? 0xFFD05050 : 0xFFB8BEC8, false);
+            float vida = Math.max(0, Math.min(1, j.getHealth() / j.getMaxHealth()));
+            int hy = y - 3;
+            imagen(d, "vacio", cx - 14, hy, 28, 25);
+            int corte = Math.round(25 * (1 - vida));
+            d.enableScissor(cx - 14, hy + corte, cx + 14, hy + 25);
+            imagen(d, "rojo", cx - 14, hy, 28, 25);
+            d.disableScissor();
 
             if (j.getAir() < j.getMaxAir()) {
-                barra(d, cx - 30, base - 40, Math.max(0, j.getAir()) / (float) j.getMaxAir(), 0xFF80E0FF, false);
+                float aire = Math.max(0, j.getAir()) / (float) j.getMaxAir();
+                imagen(d, "barra_fondo", cx - 24, y - 12, 48, 6);
+                imagen(d, "barra_aire", cx - 24, y - 12, 48, 6, 0, aire);
             }
             if (j.getHungerManager().getFoodLevel() <= 6) {
-                Text aviso = Text.translatable("message.ascendancy.hambre");
-                int w = mc.textRenderer.getWidth(aviso);
-                d.fill(ancho - w - 14, alto - 24, ancho - 4, alto - 8, 0xB0000000);
-                d.drawTextWithShadow(mc.textRenderer, aviso, ancho - w - 9, alto - 20, 0xFFD27A);
+                imagen(d, "aviso", 5, alto - 22, 110, 18);
+                d.drawItem(new ItemStack(net.minecraft.item.Items.BREAD), 9, alto - 21);
+                d.drawTextWithShadow(mc.textRenderer, suave(Text.translatable("message.ascendancy.hambre")),
+                        29, alto - 18, 0xF2E8DA);
             }
         }
 
-        // Dinero arriba a la izquierda.
+        // Dinero arriba a la derecha.
         Item[] monedas = {Contenido.ORO, Contenido.PLATA, Contenido.BRONCE};
-        int x = 5;
-        for (Item m : monedas) {
-            d.drawItem(new ItemStack(m), x, 4);
-            String n = String.valueOf(contar(j, m));
-            d.drawTextWithShadow(mc.textRenderer, n, x + 17, 9, 0xFFFFFF);
-            x += 24 + mc.textRenderer.getWidth(n);
+        String[] nombres = {"moneda_oro", "moneda_plata", "moneda_bronce"};
+        int arriba = j.getStatusEffects().isEmpty() ? 4 : 54;
+        int x = ancho - 10;
+        Text[] textos = new Text[3];
+        int total = 0;
+        for (int i = 0; i < 3; i++) {
+            textos[i] = suave(Text.literal(String.valueOf(contar(j, monedas[i]))));
+            total += 17 + mc.textRenderer.getWidth(textos[i]) + (i > 0 ? 7 : 0);
         }
-    }
-
-    private static void barra(DrawContext d, int x, int y, float parte, int color, boolean haciaIzquierda) {
-        int largo = 60;
-        int lleno = Math.round(largo * Math.max(0, Math.min(1, parte)));
-        d.fill(x - 1, y - 1, x + largo + 1, y + 6, 0xFF1A1210);
-        d.fill(x, y, x + largo, y + 5, 0xFF3A3238);
-        if (haciaIzquierda) {
-            d.fill(x + largo - lleno, y, x + largo, y + 5, color);
-        } else {
-            d.fill(x, y, x + lleno, y + 5, color);
+        int panel = Math.max(96, total + 20);
+        imagen(d, "panel", ancho - panel - 2, arriba, panel, 26);
+        x = ancho - 2 - (panel + total) / 2;
+        for (int i = 0; i < 3; i++) {
+            imagen(d, nombres[i], x, arriba + 6, 14, 14);
+            d.drawTextWithShadow(mc.textRenderer, textos[i], x + 17, arriba + 9, 0xFFFFFF);
+            x += 24 + mc.textRenderer.getWidth(textos[i]);
         }
     }
 }

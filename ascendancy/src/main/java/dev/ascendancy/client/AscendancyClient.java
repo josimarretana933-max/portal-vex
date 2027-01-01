@@ -26,8 +26,10 @@ public class AscendancyClient implements ClientModInitializer {
             Estado.carga = paquete.carga();
             Estado.agotado = paquete.agotado();
         });
+        ClientPlayNetworking.registerGlobalReceiver(Red.Transicion.ID, (paquete, contexto) -> Transicion.empezar());
         HudRenderCallback.EVENT.register((dibujo, tiempo) -> Hud.dibujar(dibujo));
         ClientTickEvents.END_CLIENT_TICK.register(cliente -> {
+            Transicion.tick(cliente);
             if (cliente.player == null) {
                 return;
             }
@@ -43,7 +45,7 @@ public class AscendancyClient implements ClientModInitializer {
             }
         });
         ScreenEvents.AFTER_INIT.register((cliente, pantalla, ancho, alto) -> {
-            if (!vista && pantalla instanceof TitleScreen) {
+            if (!vista && pantalla instanceof TitleScreen && !Intro.terminada()) {
                 vista = true;
                 cliente.send(() -> cliente.setScreen(new IntroScreen(pantalla)));
             }

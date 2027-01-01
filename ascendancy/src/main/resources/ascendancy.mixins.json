@@ -13,6 +13,9 @@
   "HudMixin",
   "SkinMixin",
   "SlotAccessor",
-  "SprintMixin"
+  "SprintMixin",
+  "CameraMixin",
+  "InputMixin",
+  "SplashMixin"
  ]
 }

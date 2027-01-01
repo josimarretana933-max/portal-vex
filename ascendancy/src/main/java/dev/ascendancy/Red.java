@@ -23,6 +23,17 @@ public class Red {
         }
     }
 
+    /** Servidor a cliente: empieza la animación de cambio. */
+    public record Transicion() implements CustomPayload {
+        public static final Id<Transicion> ID = new Id<>(Identifier.of(Ascendancy.ID, "transicion"));
+        public static final PacketCodec<RegistryByteBuf, Transicion> CODEC = PacketCodec.unit(new Transicion());
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
     /** Cliente a servidor: cambiar de protagonista. */
     public record Cambiar() implements CustomPayload {
         public static final Id<Cambiar> ID = new Id<>(Identifier.of(Ascendancy.ID, "cambiar"));

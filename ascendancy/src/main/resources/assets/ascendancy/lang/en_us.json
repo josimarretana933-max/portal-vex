@@ -18,8 +18,6 @@
  "tooltip.ascendancy.silver_coin": "30 = 1 moneda de oro",
  "message.ascendancy.weak_pick": "Tu pico no aguanta este mineral",
  "key.ascendancy.cambiar": "Cambiar de protagonista",
- "message.ascendancy.en_combate": "No puedes cambiar en pleno combate",
- "message.ascendancy.peligro": "No puedes cambiar ahora",
  "message.ascendancy.hambre": "Tienes hambre...",
  "message.ascendancy.pronto": "Disponible más adelante",
  "gui.ascendancy.estado": "Libre",
