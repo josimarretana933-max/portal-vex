@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class SprintMixin {
     @Inject(method = "canSprint", at = @At("HEAD"), cancellable = true)
     private void ascendancy$agotado(CallbackInfoReturnable<Boolean> info) {
-        if (Estado.agotado) {
+        if ((Estado.agotado || Estado.pierna > 0)) {
             info.setReturnValue(false);
         }
     }

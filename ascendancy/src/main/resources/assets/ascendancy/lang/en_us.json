@@ -32,5 +32,15 @@
  "gui.ascendancy.inventory": "Inventory",
  "gui.ascendancy.recipes": "Recipes",
  "gui.ascendancy.fainted": "You fainted from hunger",
- "gui.ascendancy.fainted_hint": "Press V to switch character"
+ "gui.ascendancy.fainted_hint": "Press V to switch character",
+ "block.ascendancy.temple_ruin": "Temple Ruin",
+ "message.ascendancy.broken_leg": "You broke your leg",
+ "message.ascendancy.ruins_at": "Your belongings are at the Temple Ruin: %s, %s, %s",
+ "message.ascendancy.nothing_lost": "Nothing of yours is here",
+ "message.ascendancy.need_coins": "You need 30 bronze coins",
+ "message.ascendancy.recovered": "Your belongings are back",
+ "gui.ascendancy.leg": "Broken leg %s",
+ "gui.ascendancy.died": "You died",
+ "gui.ascendancy.wake_bed": "Wake up in bed",
+ "gui.ascendancy.wake_ruins": "Wake up at the ruin"
 }

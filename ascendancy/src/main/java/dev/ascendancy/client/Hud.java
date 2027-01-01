@@ -7,6 +7,8 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -67,6 +69,39 @@ public class Hud {
         d.drawCenteredTextWithShadow(mc.textRenderer, suave(Text.translatable("gui.ascendancy.fainted_hint")), cx, cy + 24, 0x8890A0);
     }
 
+    private static float avisoHambre = 0;
+    private static float avisoPierna = 0;
+    private static int ultimaPierna = 0;
+    private static long ultimoCuadro = 0;
+
+    /** Los avisos suben desde abajo al aparecer y bajan al irse. */
+    private static void avisos(DrawContext d, MinecraftClient mc, boolean hambre, int alto) {
+        long ahora = System.currentTimeMillis();
+        float paso = Math.min(100, ahora - ultimoCuadro) / 350f;
+        ultimoCuadro = ahora;
+        avisoHambre = MathHelper.clamp(avisoHambre + (hambre ? paso : -paso), 0, 1);
+        avisoPierna = MathHelper.clamp(avisoPierna + (Estado.pierna > 0 ? paso : -paso), 0, 1);
+        if (Estado.pierna > 0) {
+            ultimaPierna = Estado.pierna;
+        }
+        float h = avisoHambre * avisoHambre * (3 - 2 * avisoHambre);
+        if (avisoHambre > 0) {
+            aviso(d, mc, Items.BREAD, Text.translatable("message.ascendancy.hambre"), Math.round(alto - 22 + (1 - h) * 26));
+        }
+        if (avisoPierna > 0) {
+            float p = avisoPierna * avisoPierna * (3 - 2 * avisoPierna);
+            int arriba = alto - 22 - Math.round(20 * h);
+            aviso(d, mc, Items.BONE, Text.translatable("gui.ascendancy.leg", Estado.reloj(ultimaPierna)),
+                    Math.round(arriba + (1 - p) * (alto - arriba + 4)));
+        }
+    }
+
+    private static void aviso(DrawContext d, MinecraftClient mc, Item icono, Text texto, int y) {
+        imagen(d, "aviso", 5, y, 110, 18);
+        d.drawItem(new ItemStack(icono), 9, y + 1);
+        d.drawTextWithShadow(mc.textRenderer, suave(texto), 29, y + 4, 0xF2E8DA);
+    }
+
     public static void dibujar(DrawContext d) {
         MinecraftClient mc = MinecraftClient.getInstance();
         PlayerEntity j = mc.player;
@@ -105,39 +140,38 @@ public class Hud {
         }
 
         if (!j.isCreative()) {
+            Cordura.dibujar(d, ancho, alto);
             // Azul (habilidad), rojo (vida) y gris (resistencia).
             int cx = ancho / 2;
-            int x = cx - 100;
-            int y = alto - 25;
-            imagen(d, "adorno", x, y, 200, 22);
+            int c = alto - 18;
+            imagen(d, "adorno", cx - 114, c - 14, 228, 28);
             float carga = Math.max(0, Math.min(1, Estado.carga / 100f));
-            imagen(d, "barra_fondo", x + 15, y + 9, 48, 6);
-            imagen(d, "barra_azul", x + 15, y + 9, 48, 6, 1 - carga, 1);
-            imagen(d, "barra_fondo", x + 137, y + 9, 48, 6);
-            imagen(d, Estado.agotado ? "barra_roja" : "barra_gris", x + 137, y + 9, 48, 6,
+            imagen(d, "barra_fondo", cx - 98, c - 2, 44, 4);
+            imagen(d, "barra_azul", cx - 98, c - 2, 44, 4, 1 - carga, 1);
+            imagen(d, "barra_fondo", cx + 54, c - 2, 44, 4);
+            imagen(d, Estado.agotado ? "barra_roja" : "barra_gris", cx + 54, c - 2, 44, 4,
                     0, Math.max(0, Math.min(1, Estado.resistencia / 100f)));
-            imagen(d, "azul", cx - 36, y + 2, 18, 16);
-            imagen(d, "gris", cx + 18, y + 2, 18, 16);
+            imagen(d, "azul", cx - 52, c - 8, 19, 17);
+            imagen(d, "gris", cx + 33, c - 8, 19, 17);
 
             float vida = Math.max(0, Math.min(1, j.getHealth() / j.getMaxHealth()));
-            int hy = y - 3;
+            int hy = c - 12;
             imagen(d, "vacio", cx - 14, hy, 28, 25);
             int corte = Math.round(25 * (1 - vida));
             d.enableScissor(cx - 14, hy + corte, cx + 14, hy + 25);
             imagen(d, "rojo", cx - 14, hy, 28, 25);
             d.disableScissor();
 
+            if (Estado.cordura < 100) {
+                imagen(d, "barra_fondo", cx - 24, c - 21, 48, 5);
+                imagen(d, "barra_cordura", cx - 24, c - 21, 48, 5, 0, Estado.cordura / 100f);
+            }
             if (j.getAir() < j.getMaxAir()) {
                 float aire = Math.max(0, j.getAir()) / (float) j.getMaxAir();
-                imagen(d, "barra_fondo", cx - 24, y - 12, 48, 6);
-                imagen(d, "barra_aire", cx - 24, y - 12, 48, 6, 0, aire);
+                imagen(d, "barra_fondo", cx - 24, c - 29, 48, 5);
+                imagen(d, "barra_aire", cx - 24, c - 29, 48, 5, 0, aire);
             }
-            if (j.getHungerManager().getFoodLevel() <= 6) {
-                imagen(d, "aviso", 5, alto - 22, 110, 18);
-                d.drawItem(new ItemStack(net.minecraft.item.Items.BREAD), 9, alto - 21);
-                d.drawTextWithShadow(mc.textRenderer, suave(Text.translatable("message.ascendancy.hambre")),
-                        29, alto - 18, 0xF2E8DA);
-            }
+            avisos(d, mc, j.getHungerManager().getFoodLevel() <= 6, alto);
         }
 
         // Dinero arriba a la derecha.

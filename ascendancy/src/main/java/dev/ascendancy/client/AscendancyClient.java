@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screen.DeathScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.option.KeyBinding;
@@ -46,6 +47,19 @@ public class AscendancyClient implements ClientModInitializer {
                 k.setPressed(false);
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(Red.Cuerpo.ID, (paquete, contexto) -> {
+            Estado.pierna = paquete.pierna();
+            Estado.cordura = paquete.cordura();
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(cliente -> {
+            if (cliente.player == null || cliente.world == null) {
+                return;
+            }
+            if (cliente.currentScreen instanceof DeathScreen && !cliente.world.getLevelProperties().isHardcore()) {
+                cliente.setScreen(new Muerte());
+            }
+            Cordura.tick(cliente);
+        });
         HudRenderCallback.EVENT.register((dibujo, tiempo) -> Hud.dibujar(dibujo));
         ClientTickEvents.END_CLIENT_TICK.register(cliente -> {
             Transicion.tick(cliente);
@@ -58,7 +72,7 @@ public class AscendancyClient implements ClientModInitializer {
                     cliente.setScreen(new Selector(cambiar));
                 }
             }
-            if (Estado.agotado && cliente.player.isSprinting()) {
+            if ((Estado.agotado || Estado.pierna > 0) && cliente.player.isSprinting()) {
                 cliente.player.setSprinting(false);
             }
             // En supervivencia se usa el inventario propio; en creativo queda el original.

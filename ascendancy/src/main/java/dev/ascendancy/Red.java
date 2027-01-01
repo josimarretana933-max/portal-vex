@@ -84,4 +84,28 @@ public class Red {
             return ID;
         }
     }
+
+    /** Servidor a cliente: segundos con la pierna rota y cordura de 0 a 100. */
+    public record Cuerpo(int pierna, int cordura) implements CustomPayload {
+        public static final Id<Cuerpo> ID = new Id<>(Identifier.of(Ascendancy.ID, "cuerpo"));
+        public static final PacketCodec<RegistryByteBuf, Cuerpo> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, Cuerpo::pierna, PacketCodecs.VAR_INT, Cuerpo::cordura, Cuerpo::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    /** Cliente a servidor: dónde despertar después de morir. */
+    public record Despertar(boolean ruina) implements CustomPayload {
+        public static final Id<Despertar> ID = new Id<>(Identifier.of(Ascendancy.ID, "despertar"));
+        public static final PacketCodec<RegistryByteBuf, Despertar> CODEC = PacketCodec.tuple(
+                PacketCodecs.BOOL, Despertar::ruina, Despertar::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
 }

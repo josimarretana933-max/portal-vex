@@ -14,6 +14,12 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Item;
+import net.minecraft.component.EnchantmentEffectComponentTypes;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.attribute.EntityAttribute;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.world.GameRules;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.entity.LivingEntity;
@@ -47,6 +53,13 @@ public class Personajes {
     /** Desmayo por hambre: 2 minutos. Al despertar queda con 3 muslos. */
     private static final int DESMAYO = 2400;
     private static final int COMIDA_AL_DESPERTAR = 6;
+    /** Caída con este daño o más: pierna rota durante 3 minutos. */
+    private static final float DANO_QUE_ROMPE = 6;
+    private static final int PIERNA_ROTA = 3600;
+    /** Tres días sin dormir; después la cordura se gasta en un día. */
+    private static final int AGUANTE_SIN_DORMIR = 72000;
+    private static final int PRECIO_BRONCE = 30;
+    private static final Identifier COJO = Identifier.of(Ascendancy.ID, "cojo");
     public static final String[] NOMBRES = {"Adventurer", "Warrior", "Scholar"};
     private static final Identifier CANSADO = Identifier.of(Ascendancy.ID, "cansado");
     private static final AttachmentType<NbtCompound> DATOS = AttachmentRegistry.<NbtCompound>builder()
@@ -61,6 +74,8 @@ public class Personajes {
         /** Tick del cambio en curso, o -1. */
         int cambiando = -1;
         int destino;
+        boolean enRuina;
+        String cuerpo = "";
         String enviado = "";
     }
 
@@ -99,10 +114,24 @@ public class Personajes {
         PayloadTypeRegistry.playC2S().register(Red.Cambiar.ID, Red.Cambiar.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Red.Cambiar.ID, (paquete, contexto) ->
                 cambiar(contexto.player(), paquete.destino()));
+        PayloadTypeRegistry.playS2C().register(Red.Cuerpo.ID, Red.Cuerpo.CODEC);
+        PayloadTypeRegistry.playC2S().register(Red.Despertar.ID, Red.Despertar.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Red.Despertar.ID, (paquete, contexto) ->
+                temporal(contexto.player()).enRuina = paquete.ruina());
+        // Al morir, las cosas se guardan para la ruina en vez de caer al suelo.
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entidad, fuente, cantidad) -> {
+            if (entidad instanceof ServerPlayerEntity j) {
+                perderCosas(j);
+            }
+            return true;
+        });
         PayloadTypeRegistry.playC2S().register(Red.Pedir.ID, Red.Pedir.CODEC);
         PayloadTypeRegistry.playS2C().register(Red.Lista.ID, Red.Lista.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Red.Pedir.ID, (paquete, contexto) -> listar(contexto.player()));
-        ServerPlayConnectionEvents.JOIN.register((manejador, envio, servidor) -> temporal(manejador.player).enviado = "");
+        ServerPlayConnectionEvents.JOIN.register((manejador, envio, servidor) -> {
+            temporal(manejador.player).enviado = "";
+            temporal(manejador.player).cuerpo = "";
+        });
         ServerPlayConnectionEvents.DISCONNECT.register((manejador, servidor) -> TEMPORALES.remove(manejador.player.getUuid()));
         ServerPlayerEvents.AFTER_RESPAWN.register((viejo, nuevo, vivo) -> {
             NbtCompound d = datos(nuevo);
@@ -111,8 +140,13 @@ public class Personajes {
                 d.putFloat("carga", 0);
                 d.putBoolean("agotado", false);
                 d.putInt("desmayo", 0);
+                d.putInt("pierna", 0);
+                d.putInt("despierto", 0);
+                d.putFloat("cordura", 100);
+                avisarRuina(nuevo, d);
             }
             temporal(nuevo).enviado = "";
+            temporal(nuevo).cuerpo = "";
         });
         AttackEntityCallback.EVENT.register((jugador, mundo, mano, objetivo, golpe) -> {
             if (jugador instanceof ServerPlayerEntity j && desmayado(j)) {
@@ -130,7 +164,7 @@ public class Personajes {
     }
 
     /** Se llama al recibir daño. Devuelve el daño final. */
-    public static float golpe(ServerPlayerEntity j, float cantidad, boolean deAlguien) {
+    public static float golpe(ServerPlayerEntity j, float cantidad, boolean deAlguien, boolean caida) {
         if (cantidad <= 0 || j.isCreative()) {
             return cantidad;
         }
@@ -142,6 +176,10 @@ public class Personajes {
             t.ultimoGolpe = j.age;
             t.quieto = 0;
             d.putFloat("res", Math.max(0, d.getFloat("res") - (6 + 4 * (t.racha - 1))));
+        }
+        if (caida && total >= DANO_QUE_ROMPE) {
+            d.putInt("pierna", PIERNA_ROTA);
+            j.sendMessage(Text.translatable("message.ascendancy.broken_leg"), true);
         }
         return total;
     }
@@ -212,6 +250,8 @@ public class Personajes {
         d.putInt("desmayo", desmayo);
         int segundos = (desmayo + 19) / 20;
 
+        cuerpo(j, d, t);
+
         int activo = d.getInt("activo");
         String clave = activo + " " + (int) res + " " + (int) d.getFloat("carga") + " " + agotado + " " + segundos;
         if (!clave.equals(t.enviado) && ServerPlayNetworking.canSend(j, Red.Estado.ID)) {
@@ -228,6 +268,141 @@ public class Personajes {
     private static int restante(ServerPlayerEntity j, NbtCompound p) {
         long pasado = j.server.getOverworld().getTime() - p.getLong("guardado");
         return (int) Math.max(0, p.getInt("desmayo") - pasado);
+    }
+
+    private static void modificar(ServerPlayerEntity j, RegistryEntry<EntityAttribute> atributo, double valor, boolean activo) {
+        EntityAttributeInstance a = j.getAttributeInstance(atributo);
+        if (a == null) {
+            return;
+        }
+        if (activo && !a.hasModifier(COJO)) {
+            a.addTemporaryModifier(new EntityAttributeModifier(COJO, valor, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        } else if (!activo && a.hasModifier(COJO)) {
+            a.removeModifier(COJO);
+        }
+    }
+
+    /** Pierna rota y cordura. */
+    private static void cuerpo(ServerPlayerEntity j, NbtCompound d, Temporal t) {
+        boolean libre = j.isCreative() || j.isSpectator();
+        int pierna = libre ? 0 : Math.max(0, d.getInt("pierna") - 1);
+        d.putInt("pierna", pierna);
+        modificar(j, EntityAttributes.GENERIC_MOVEMENT_SPEED, -0.4, pierna > 0);
+        modificar(j, EntityAttributes.GENERIC_JUMP_STRENGTH, -0.25, pierna > 0);
+        if (pierna > 0 && j.isSprinting()) {
+            j.setSprinting(false);
+        }
+
+        int despierto = d.getInt("despierto");
+        float cordura = d.contains("cordura") ? d.getFloat("cordura") : 100;
+        if (libre || j.getSleepTimer() >= 90) {
+            despierto = 0;
+            cordura = 100;
+        } else if (++despierto > AGUANTE_SIN_DORMIR) {
+            cordura = Math.max(0, cordura - 100f / 24000);
+        }
+        d.putInt("despierto", despierto);
+        d.putFloat("cordura", cordura);
+
+        int segundos = (pierna + 19) / 20;
+        String clave = segundos + " " + (int) cordura;
+        if (!clave.equals(t.cuerpo) && ServerPlayNetworking.canSend(j, Red.Cuerpo.ID)) {
+            ServerPlayNetworking.send(j, new Red.Cuerpo(segundos, (int) cordura));
+            t.cuerpo = clave;
+        }
+    }
+
+    private static boolean esMoneda(ItemStack s) {
+        return s.isOf(Contenido.ORO) || s.isOf(Contenido.PLATA) || s.isOf(Contenido.BRONCE);
+    }
+
+    /** Guarda todo menos las monedas, para poder pagar la recuperación. */
+    private static void perderCosas(ServerPlayerEntity j) {
+        if (j.getWorld().getGameRules().getBoolean(GameRules.KEEP_INVENTORY)) {
+            return;
+        }
+        NbtCompound d = datos(j);
+        String clave = "perdido" + d.getInt("activo");
+        NbtList guardado = d.getList(clave, NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < j.getInventory().size(); i++) {
+            ItemStack s = j.getInventory().getStack(i);
+            if (!s.isEmpty() && !esMoneda(s)
+                    && !EnchantmentHelper.hasAnyEnchantmentsWith(s, EnchantmentEffectComponentTypes.PREVENT_EQUIPMENT_DROP)) {
+                guardado.add(s.encode(j.getRegistryManager()));
+                j.getInventory().setStack(i, ItemStack.EMPTY);
+            }
+        }
+        d.put(clave, guardado);
+    }
+
+    private static BlockPos ponerRuina(ServerPlayerEntity j, NbtCompound d) {
+        ServerWorld mundo = j.server.getOverworld();
+        if (d.contains("ruina")) {
+            BlockPos guardada = BlockPos.fromLong(d.getLong("ruina"));
+            if (mundo.getBlockState(guardada).isOf(Contenido.RUINA)) {
+                return guardada;
+            }
+        }
+        BlockPos inicio = mundo.getSpawnPos().add(3, 0, 0);
+        mundo.getChunk(inicio);
+        BlockPos pos = new BlockPos(inicio.getX(),
+                mundo.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, inicio.getX(), inicio.getZ()), inicio.getZ());
+        mundo.setBlockState(pos, Contenido.RUINA.getDefaultState());
+        d.putLong("ruina", pos.asLong());
+        return pos;
+    }
+
+    private static void avisarRuina(ServerPlayerEntity j, NbtCompound d) {
+        Temporal t = temporal(j);
+        BlockPos pos = ponerRuina(j, d);
+        if (t.enRuina) {
+            j.teleport(j.server.getOverworld(), pos.getX() - 0.5, pos.getY() + 0.1, pos.getZ() + 0.5, -90, 0);
+            t.enRuina = false;
+        }
+        if (!d.getList("perdido" + d.getInt("activo"), NbtElement.COMPOUND_TYPE).isEmpty()) {
+            j.sendMessage(Text.translatable("message.ascendancy.ruins_at", pos.getX(), pos.getY(), pos.getZ()));
+        }
+    }
+
+    /** Paga 30 de bronce (o 1 de plata) y devuelve lo perdido. */
+    public static void recuperar(ServerPlayerEntity j) {
+        NbtCompound d = datos(j);
+        String clave = "perdido" + d.getInt("activo");
+        NbtList guardado = d.getList(clave, NbtElement.COMPOUND_TYPE);
+        if (guardado.isEmpty()) {
+            j.sendMessage(Text.translatable("message.ascendancy.nothing_lost"), true);
+            return;
+        }
+        if (!cobrar(j, Contenido.BRONCE, PRECIO_BRONCE) && !cobrar(j, Contenido.PLATA, 1)) {
+            j.sendMessage(Text.translatable("message.ascendancy.need_coins"), true);
+            return;
+        }
+        for (int i = 0; i < guardado.size(); i++) {
+            ItemStack.fromNbt(j.getRegistryManager(), guardado.getCompound(i))
+                    .ifPresent(s -> j.getInventory().offerOrDrop(s));
+        }
+        d.remove(clave);
+        j.sendMessage(Text.translatable("message.ascendancy.recovered"), true);
+    }
+
+    private static boolean cobrar(ServerPlayerEntity j, Item moneda, int cantidad) {
+        int total = 0;
+        for (int i = 0; i < j.getInventory().size(); i++) {
+            ItemStack s = j.getInventory().getStack(i);
+            total += s.isOf(moneda) ? s.getCount() : 0;
+        }
+        if (total < cantidad) {
+            return false;
+        }
+        for (int i = 0; i < j.getInventory().size() && cantidad > 0; i++) {
+            ItemStack s = j.getInventory().getStack(i);
+            if (s.isOf(moneda)) {
+                int quita = Math.min(cantidad, s.getCount());
+                s.decrement(quita);
+                cantidad -= quita;
+            }
+        }
+        return true;
     }
 
     private static void listar(ServerPlayerEntity j) {
@@ -308,6 +483,9 @@ public class Personajes {
         p.putFloat("carga", d.getFloat("carga"));
         // El desmayo sigue contando aunque se juegue con otro.
         p.putInt("desmayo", d.getInt("desmayo"));
+        p.putInt("pierna", d.getInt("pierna"));
+        p.putInt("despierto", d.getInt("despierto"));
+        p.putFloat("cordura", d.contains("cordura") ? d.getFloat("cordura") : 100);
         p.putLong("guardado", j.server.getOverworld().getTime());
         return p;
     }
@@ -371,6 +549,9 @@ public class Personajes {
         d.putFloat("res", existe ? p.getFloat("res") : 100);
         d.putFloat("carga", p.getFloat("carga"));
         d.putBoolean("agotado", false);
+        d.putInt("pierna", (int) Math.max(0, p.getInt("pierna") - (j.server.getOverworld().getTime() - p.getLong("guardado"))));
+        d.putInt("despierto", p.getInt("despierto"));
+        d.putFloat("cordura", p.contains("cordura") ? p.getFloat("cordura") : 100);
         int desmayo = restante(j, p);
         if (desmayo == 0 && p.getInt("desmayo") > 0) {
             j.getHungerManager().setFoodLevel(COMIDA_AL_DESPERTAR);

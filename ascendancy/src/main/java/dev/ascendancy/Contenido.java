@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Contenido {
+    public static final Block RUINA = new RuinaBlock();
     private static final List<Item> TODOS = new ArrayList<>();
     public static Item FRAGMENTO;
     public static Item ORO;
@@ -69,6 +70,8 @@ public class Contenido {
     }
 
     public static void registrar() {
+        Registry.register(Registries.BLOCK, id("temple_ruin"), RUINA);
+        Registry.register(Registries.ITEM, id("temple_ruin"), new BlockItem(RUINA, new Item.Settings()));
         ORO = moneda("gold_coin", false);
         icono = ORO;
         PLATA = moneda("silver_coin", true);

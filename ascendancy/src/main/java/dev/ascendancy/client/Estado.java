@@ -17,6 +17,8 @@ public class Estado {
         return segundos / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", segundos % 60);
     }
 
+    public static int pierna = 0;
+    public static int cordura = 100;
     public static float[] vidas = {1, 1, 1};
     public static float[] resistencias = {1, 1, 1};
 

@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "ascendancy:bronze_ingot"
+  }
+ ],
+ "result": {
+  "id": "ascendancy:bronze_coin",
+  "count": 10
+ }
+}
