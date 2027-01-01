@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:smelting",
+ "ingredient": {
+  "item": "ascendancy:raw_silver"
+ },
+ "result": {
+  "id": "ascendancy:silver_ingot"
+ },
+ "experience": 0.7,
+ "cookingtime": 200
+}

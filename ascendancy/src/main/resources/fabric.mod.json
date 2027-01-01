@@ -1,0 +1,26 @@
+{
+ "schemaVersion": 1,
+ "id": "ascendancy",
+ "version": "0.1.0",
+ "name": "ASCENDANCY",
+ "description": "Conversión total RPG. Fase 1: base.",
+ "environment": "*",
+ "icon": "assets/ascendancy/icon.png",
+ "entrypoints": {
+  "main": [
+   "dev.ascendancy.Ascendancy"
+  ],
+  "client": [
+   "dev.ascendancy.client.AscendancyClient"
+  ]
+ },
+ "mixins": [
+  "ascendancy.mixins.json"
+ ],
+ "depends": {
+  "minecraft": "1.21.1",
+  "fabricloader": ">=0.16.0",
+  "fabric-api": "*",
+  "java": ">=21"
+ }
+}

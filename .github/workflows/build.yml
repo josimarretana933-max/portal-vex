@@ -37,3 +37,16 @@ jobs:
         working-directory: sensor
       - uses: actions/upload-artifact@v4
         with: { name: mod-sensor, path: sensor/build/libs/*.jar }
+
+  ascendancy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10' }
+      - run: gradle build --no-daemon
+        working-directory: ascendancy
+      - uses: actions/upload-artifact@v4
+        with: { name: mod-ascendancy, path: ascendancy/build/libs/*.jar }

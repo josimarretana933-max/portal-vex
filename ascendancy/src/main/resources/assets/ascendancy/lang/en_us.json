@@ -1,0 +1,20 @@
+{
+ "itemGroup.ascendancy": "ASCENDANCY",
+ "block.ascendancy.silver_ore": "Mena de plata",
+ "block.ascendancy.deepslate_silver_ore": "Mena de plata de pizarra profunda",
+ "block.ascendancy.bronze_ore": "Mena de bronce",
+ "block.ascendancy.deepslate_bronze_ore": "Mena de bronce de pizarra profunda",
+ "block.ascendancy.ruby_ore": "Mena de rubí",
+ "item.ascendancy.bronze_coin": "Moneda de bronce",
+ "item.ascendancy.silver_coin": "Moneda de plata",
+ "item.ascendancy.gold_coin": "Moneda de oro",
+ "item.ascendancy.raw_silver": "Plata en bruto",
+ "item.ascendancy.raw_bronze": "Bronce en bruto",
+ "item.ascendancy.silver_ingot": "Lingote de plata",
+ "item.ascendancy.bronze_ingot": "Lingote de bronce",
+ "item.ascendancy.ruby": "Rubí",
+ "item.ascendancy.stone_fragment": "Fragmento de roca",
+ "tooltip.ascendancy.bronze_coin": "30 = 1 moneda de plata",
+ "tooltip.ascendancy.silver_coin": "30 = 1 moneda de oro",
+ "message.ascendancy.weak_pick": "Tu pico no aguanta este mineral"
+}
