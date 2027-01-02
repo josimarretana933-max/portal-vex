@@ -7,7 +7,7 @@
   "PlayerDamageMixin",
   "HungerMixin",
   "MobAccessor",
-  "PunteriaMixin"
+  "ColocarMixin"
  ],
  "injectors": {
   "defaultRequire": 1
