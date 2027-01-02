@@ -108,4 +108,15 @@ public class Red {
             return ID;
         }
     }
+
+    /** Cliente a servidor: clavar el escudo. */
+    public record Clavar() implements CustomPayload {
+        public static final Id<Clavar> ID = new Id<>(Identifier.of(Ascendancy.ID, "clavar"));
+        public static final PacketCodec<RegistryByteBuf, Clavar> CODEC = PacketCodec.unit(new Clavar());
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
 }

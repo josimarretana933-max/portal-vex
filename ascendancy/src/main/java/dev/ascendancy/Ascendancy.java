@@ -11,5 +11,6 @@ public class Ascendancy implements ModInitializer {
         Mobs.registrar();
         Mineria.registrar();
         Personajes.registrar();
+        Combate.registrar();
     }
 }

@@ -1,0 +1,20 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "ascendancy:block/planted_shield",
+   "y": 0
+  },
+  "facing=east": {
+   "model": "ascendancy:block/planted_shield",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "ascendancy:block/planted_shield",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "ascendancy:block/planted_shield",
+   "y": 270
+  }
+ }
+}

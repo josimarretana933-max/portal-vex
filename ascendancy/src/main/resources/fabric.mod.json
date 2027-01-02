@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "id": "ascendancy",
- "version": "0.9.1",
+ "version": "0.10.0",
  "name": "ASCENDANCY",
  "description": "Total conversion RPG.",
  "environment": "*",

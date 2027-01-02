@@ -50,5 +50,7 @@
  "subtitles.ascendancy.breathing": "Breathing",
  "subtitles.ascendancy.drone": "Low hum",
  "subtitles.ascendancy.knock": "Knocking",
- "subtitles.ascendancy.growl": "Growling"
+ "subtitles.ascendancy.growl": "Growling",
+ "block.ascendancy.planted_shield": "Planted Shield",
+ "key.ascendancy.plant_shield": "Plant Shield"
 }

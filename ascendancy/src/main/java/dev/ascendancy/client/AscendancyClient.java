@@ -25,6 +25,15 @@ public class AscendancyClient implements ClientModInitializer {
     public void onInitializeClient() {
         KeyBinding cambiar = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.ascendancy.cambiar", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "itemGroup.ascendancy"));
+        KeyBinding clavar = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.ascendancy.plant_shield", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "itemGroup.ascendancy"));
+        ClientTickEvents.END_CLIENT_TICK.register(cliente -> {
+            while (clavar.wasPressed()) {
+                if (cliente.player != null && Estado.desmayo <= 0) {
+                    ClientPlayNetworking.send(new Red.Clavar());
+                }
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(Red.Estado.ID, (paquete, contexto) -> {
             Estado.activo = paquete.activo();
             Estado.resistencia = paquete.resistencia();
