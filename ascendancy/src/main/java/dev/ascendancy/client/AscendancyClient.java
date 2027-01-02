@@ -6,7 +6,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import dev.ascendancy.Contenido;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.util.ActionResult;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -63,7 +64,7 @@ public class AscendancyClient implements ClientModInitializer {
             }
             Cordura.tick(cliente);
         });
-        WorldRenderEvents.AFTER_ENTITIES.register(Visiones::dibujar);
+        EntityRendererRegistry.register(Contenido.VISION, VisionRenderer::new);
         // Golpear una alucinación la borra; el servidor no se entera.
         AttackEntityCallback.EVENT.register((jugador, mundo, mano, objetivo, golpe) -> {
             if (mundo.isClient && objetivo instanceof Falso.Marca) {

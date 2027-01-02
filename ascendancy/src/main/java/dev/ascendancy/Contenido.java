@@ -1,5 +1,7 @@
 package dev.ascendancy;
 
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnGroup;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
@@ -25,6 +27,9 @@ import java.util.List;
 
 public class Contenido {
     public static final Block RUINA = new RuinaBlock();
+    public static final EntityType<VisionEntity> VISION = EntityType.Builder
+            .<VisionEntity>create(VisionEntity::new, SpawnGroup.MISC)
+            .dimensions(0.5f, 0.5f).disableSaving().disableSummon().build("vision");
     private static final List<Item> TODOS = new ArrayList<>();
     public static Item FRAGMENTO;
     public static Item ORO;
@@ -70,6 +75,7 @@ public class Contenido {
     }
 
     public static void registrar() {
+        Registry.register(Registries.ENTITY_TYPE, id("vision"), VISION);
         Registry.register(Registries.BLOCK, id("temple_ruin"), RUINA);
         Registry.register(Registries.ITEM, id("temple_ruin"), new BlockItem(RUINA, new Item.Settings()));
         ORO = moneda("gold_coin", false);
