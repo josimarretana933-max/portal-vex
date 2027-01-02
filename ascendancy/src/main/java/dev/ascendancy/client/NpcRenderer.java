@@ -11,6 +11,7 @@ import net.minecraft.util.Identifier;
 public class NpcRenderer extends BipedEntityRenderer<Npc, PlayerEntityModel<Npc>> {
     public NpcRenderer(EntityRendererFactory.Context contexto) {
         super(contexto, new PlayerEntityModel<>(contexto.getPart(EntityModelLayers.PLAYER), false), 0.5f);
+        getModel().setVisible(false);
         addFeature(new Voxel<>(this, n -> EntityType.getId(n.getType()).getPath()));
     }
 

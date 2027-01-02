@@ -81,8 +81,16 @@ public class AscendancyClient implements ClientModInitializer {
         Npc.TIPOS.forEach(tipo -> EntityRendererRegistry.register(tipo, NpcRenderer::new));
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((tipo, renderer, ayuda, contexto) -> {
             if (renderer instanceof PlayerEntityRenderer jugador) {
-                ayuda.register(new Voxel<>(jugador, e -> new String[]{"aventurero", "guerrera", "erudito"}[
-                        e == MinecraftClient.getInstance().player ? Estado.activo : 0]));
+                ayuda.register(new Voxel<>(jugador, e -> Voxel.protagonista()) {
+                    @Override
+                    public void render(net.minecraft.client.util.math.MatrixStack m, net.minecraft.client.render.VertexConsumerProvider b,
+                                       int luz, net.minecraft.client.network.AbstractClientPlayerEntity e, float a1, float a2, float a3,
+                                       float a4, float a5, float a6) {
+                        if (e == MinecraftClient.getInstance().player) {
+                            super.render(m, b, luz, e, a1, a2, a3, a4, a5, a6);
+                        }
+                    }
+                });
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(Red.Dialogo.ID, (paquete, contexto) -> {

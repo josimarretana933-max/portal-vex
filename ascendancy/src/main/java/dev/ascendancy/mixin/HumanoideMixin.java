@@ -1,6 +1,8 @@
 package dev.ascendancy.mixin;
 
+import dev.ascendancy.client.Fluido;
 import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.Arm;
@@ -27,36 +29,31 @@ public class HumanoideMixin {
         if (e.isInSwimmingPose() || e.isFallFlying()) {
             return;
         }
-        if (e.isTouchingWater() && !e.isOnGround()) {
-            float a = edad * 0.35f;
-            rightArm.pitch = -1.4f + MathHelper.sin(a) * 1.0f;
-            leftArm.pitch = -1.4f + MathHelper.sin(a) * 1.0f;
-            rightArm.roll = 0.5f + MathHelper.cos(a) * 0.6f;
-            leftArm.roll = -rightArm.roll;
-            rightLeg.pitch = MathHelper.sin(a * 1.6f) * 0.5f;
-            leftLeg.pitch = -rightLeg.pitch;
-        } else if (vel > 0.6f && !e.hasVehicle()) {
-            float correr = MathHelper.clamp((vel - 0.6f) * 2.5f, 0, 1);
-            rightArm.pitch *= 1 + 0.6f * correr;
-            leftArm.pitch *= 1 + 0.6f * correr;
-            rightLeg.pitch *= 1 + 0.2f * correr;
-            leftLeg.pitch *= 1 + 0.2f * correr;
-            rightArm.roll += 0.12f * correr;
-            leftArm.roll -= 0.12f * correr;
+        float nadar = Fluido.agua(e, vel);
+        float correr = e.hasVehicle() ? 0 : Fluido.correr(e, vel) * (1 - nadar);
+        if (nadar > 0.001f) {
+            float a = edad * 0.22f;
+            rightArm.pitch = MathHelper.lerp(nadar, rightArm.pitch, -1.3f + MathHelper.sin(a) * 0.9f);
+            leftArm.pitch = MathHelper.lerp(nadar, leftArm.pitch, -1.3f + MathHelper.sin(a) * 0.9f);
+            rightArm.roll = MathHelper.lerp(nadar, rightArm.roll, 0.4f + MathHelper.cos(a) * 0.5f);
+            leftArm.roll = MathHelper.lerp(nadar, leftArm.roll, -0.4f - MathHelper.cos(a) * 0.5f);
+            rightLeg.pitch = MathHelper.lerp(nadar, rightLeg.pitch, MathHelper.sin(a * 1.5f) * 0.4f);
+            leftLeg.pitch = MathHelper.lerp(nadar, leftLeg.pitch, -MathHelper.sin(a * 1.5f) * 0.4f);
         }
-        float t = e.getHandSwingProgress(edad - MathHelper.floor(edad));
+        rightArm.pitch *= 1 + 0.35f * correr;
+        leftArm.pitch *= 1 + 0.35f * correr;
+        rightArm.roll += 0.08f * correr;
+        leftArm.roll -= 0.08f * correr;
+        float t = ((EntityModel<?>) (Object) this).handSwingProgress;
         if (t > 0) {
             boolean derecha = (e.getMainArm() == Arm.RIGHT) == (e.preferredHand != Hand.OFF_HAND);
             ModelPart brazo = derecha ? rightArm : leftArm;
-            ModelPart otro = derecha ? leftArm : rightArm;
-            int lado = derecha ? 1 : -1;
-            // Primero levanta, luego descarga.
-            brazo.pitch = t < 0.35f ? MathHelper.lerp(t / 0.35f, -0.4f, -2.7f)
-                    : MathHelper.lerp(Math.min(1, (t - 0.35f) / 0.35f), -2.7f, -0.2f);
-            brazo.roll = 0.2f * lado * MathHelper.sin(t * MathHelper.PI);
-            otro.pitch += 0.6f * MathHelper.sin(t * MathHelper.PI);
-            body.yaw = lado * (t < 0.35f ? 0.35f * (t / 0.35f) : 0.35f - 0.75f * MathHelper.sin((t - 0.35f) / 0.65f * MathHelper.PI));
-            head.pitch += 0.15f * MathHelper.sin(t * MathHelper.PI);
+            // Entra y sale fundiéndose con la pose que ya tenía.
+            float peso = Fluido.suave(t / 0.25f) * Fluido.suave((1 - t) / 0.35f);
+            float clave = t < 0.4f ? MathHelper.lerp(Fluido.suave(t / 0.4f), -0.6f, -2.2f)
+                    : MathHelper.lerp(Fluido.suave((t - 0.4f) / 0.6f), -2.2f, -0.3f);
+            brazo.pitch = MathHelper.lerp(peso, brazo.pitch, clave);
+            head.pitch += 0.08f * peso;
         }
     }
 }

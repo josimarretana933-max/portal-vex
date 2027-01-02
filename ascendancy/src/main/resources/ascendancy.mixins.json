@@ -26,6 +26,8 @@
   "AnimaMixin",
   "HumanoideMixin",
   "CuadrupedoMixin",
-  "AranaMixin"
+  "AranaMixin",
+  "CuerpoMixin",
+  "GolpeLentoMixin"
  ]
 }

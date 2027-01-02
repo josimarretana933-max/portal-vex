@@ -1,5 +1,6 @@
 package dev.ascendancy.mixin;
 
+import dev.ascendancy.client.Fluido;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -21,20 +22,18 @@ public class AnimaMixin {
         }
         float vel = e.hasVehicle() ? 0 : Math.min(1, e.limbAnimator.getSpeed(delta));
         float paso = e.limbAnimator.getPos(delta);
-        float respiro = MathHelper.sin((edad + e.getId() * 7) * 0.09f) * 0.012f * (1 - vel);
-        m.translate(0, Math.abs(MathHelper.sin(paso * 0.6662f)) * 0.07f * vel, 0);
-        float correr = MathHelper.clamp((vel - 0.55f) * 2.2f, 0, 1);
-        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-9 * correr));
-        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(paso * 0.6662f) * 2.5f * vel));
+        float respiro = MathHelper.sin((edad + e.getId() * 7) * 0.08f) * 0.009f * (1 - vel);
+        // Coseno en vez de valor absoluto: rebote sin picos.
+        m.translate(0, (1 - MathHelper.cos(paso * 1.3324f)) * 0.022f * vel, 0);
+        float correr = Fluido.correr(e, vel);
+        float nadar = Fluido.agua(e, vel);
+        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-6 * correr));
+        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(paso * 0.6662f) * 1.4f * vel
+                + MathHelper.sin(edad * 0.16f) * 4 * nadar));
         float golpe = MathHelper.sin(e.getHandSwingProgress(delta) * MathHelper.PI);
-        if (golpe > 0) {
-            m.translate(0, 0, -0.18f * golpe);
-            m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-8 * golpe));
-        }
-        if (e.isTouchingWater() && !e.isOnGround()) {
-            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(edad * 0.25f) * 7));
-            m.translate(0, MathHelper.sin(edad * 0.18f) * 0.05f, 0);
-        }
+        golpe *= golpe;
+        m.translate(0, MathHelper.sin(edad * 0.12f) * 0.035f * nadar, -0.12f * golpe);
+        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-5 * golpe));
         m.scale(1 - respiro * 0.5f, 1 + respiro, 1 - respiro * 0.5f);
     }
 }
