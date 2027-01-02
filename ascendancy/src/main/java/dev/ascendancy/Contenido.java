@@ -30,6 +30,7 @@ public class Contenido {
     public static final EntityType<VisionEntity> VISION = EntityType.Builder
             .<VisionEntity>create(VisionEntity::new, SpawnGroup.MISC)
             .dimensions(0.5f, 0.5f).disableSaving().disableSummon().build("vision");
+    public static final Item TELA = new Item(new Item.Settings());
     private static final List<Item> TODOS = new ArrayList<>();
     public static Item FRAGMENTO;
     public static Item ORO;
@@ -41,7 +42,7 @@ public class Contenido {
         return Identifier.of(Ascendancy.ID, nombre);
     }
 
-    private static Item alta(String nombre, Item item) {
+    static Item alta(String nombre, Item item) {
         Registry.register(Registries.ITEM, id(nombre), item);
         TODOS.add(item);
         return item;
@@ -93,6 +94,7 @@ public class Contenido {
         objeto("bronze_ingot");
         objeto("ruby");
         FRAGMENTO = objeto("stone_fragment");
+        Registry.register(Registries.ITEM, id("web_ball"), TELA);
 
         mena("silver_ore", false);
         mena("bronze_ore", false);

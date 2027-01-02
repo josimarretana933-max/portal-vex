@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class InputMixin extends Input {
     @Inject(method = "tick", at = @At("TAIL"))
     private void ascendancy$quieto(boolean lento, float factor, CallbackInfo info) {
-        if (Transicion.activa() || Estado.desmayo > 0) {
+        if (Transicion.activa() || Estado.desmayo > 0 || dev.ascendancy.client.Preso.activo) {
             movementForward = 0;
             movementSideways = 0;
             jumping = false;

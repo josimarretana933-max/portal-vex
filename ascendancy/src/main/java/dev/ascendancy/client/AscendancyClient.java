@@ -1,6 +1,10 @@
 package dev.ascendancy.client;
 
 import dev.ascendancy.Red;
+import dev.ascendancy.Npc;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -74,6 +78,19 @@ public class AscendancyClient implements ClientModInitializer {
             Cordura.tick(cliente);
         });
         EntityRendererRegistry.register(Contenido.VISION, VisionRenderer::new);
+        Npc.TIPOS.forEach(tipo -> EntityRendererRegistry.register(tipo, NpcRenderer::new));
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((tipo, renderer, ayuda, contexto) -> {
+            if (renderer instanceof PlayerEntityRenderer jugador) {
+                ayuda.register(new Voxel<>(jugador, e -> new String[]{"aventurero", "guerrera", "erudito"}[
+                        e == MinecraftClient.getInstance().player ? Estado.activo : 0]));
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Red.Dialogo.ID, (paquete, contexto) -> {
+            if (contexto.client().world.getEntityById(paquete.entidad()) instanceof Npc n) {
+                contexto.client().setScreen(new DialogoPantalla(n, paquete.golpe()));
+            }
+        });
+        Preso.registrar();
         // Golpear una alucinación la borra; el servidor no se entera.
         AttackEntityCallback.EVENT.register((jugador, mundo, mano, objetivo, golpe) -> {
             if (mundo.isClient && objetivo instanceof Falso.Marca) {

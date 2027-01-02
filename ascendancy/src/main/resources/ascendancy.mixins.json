@@ -22,6 +22,10 @@
   "InputMixin",
   "SplashMixin",
   "VistaMixin",
-  "GolpeMixin"
+  "GolpeMixin",
+  "AnimaMixin",
+  "HumanoideMixin",
+  "CuadrupedoMixin",
+  "AranaMixin"
  ]
 }

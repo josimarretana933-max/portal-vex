@@ -119,4 +119,58 @@ public class Red {
             return ID;
         }
     }
+
+    public record Dialogo(int entidad, boolean golpe) implements CustomPayload {
+        public static final Id<Dialogo> ID = new Id<>(Identifier.of(Ascendancy.ID, "dialogo"));
+        public static final PacketCodec<RegistryByteBuf, Dialogo> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, Dialogo::entidad, PacketCodecs.BOOL, Dialogo::golpe, Dialogo::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public record FinDialogo(int entidad) implements CustomPayload {
+        public static final Id<FinDialogo> ID = new Id<>(Identifier.of(Ascendancy.ID, "fin_dialogo"));
+        public static final PacketCodec<RegistryByteBuf, FinDialogo> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, FinDialogo::entidad, FinDialogo::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public record Preso(boolean activo, float fuerza) implements CustomPayload {
+        public static final Id<Preso> ID = new Id<>(Identifier.of(Ascendancy.ID, "preso"));
+        public static final PacketCodec<RegistryByteBuf, Preso> CODEC = PacketCodec.tuple(
+                PacketCodecs.BOOL, Preso::activo, PacketCodecs.FLOAT, Preso::fuerza, Preso::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public record Levanta(int entidad) implements CustomPayload {
+        public static final Id<Levanta> ID = new Id<>(Identifier.of(Ascendancy.ID, "levanta"));
+        public static final PacketCodec<RegistryByteBuf, Levanta> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, Levanta::entidad, Levanta::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public record Forcejeo() implements CustomPayload {
+        public static final Id<Forcejeo> ID = new Id<>(Identifier.of(Ascendancy.ID, "forcejeo"));
+        public static final PacketCodec<RegistryByteBuf, Forcejeo> CODEC = PacketCodec.unit(new Forcejeo());
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
 }

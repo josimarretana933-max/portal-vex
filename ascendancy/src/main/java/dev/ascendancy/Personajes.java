@@ -434,6 +434,9 @@ public class Personajes {
     }
 
     private static void cambiar(ServerPlayerEntity j, int destino) {
+        if (Atrapado.es(j)) {
+            return;
+        }
         Temporal t = temporal(j);
         if (!j.isAlive() || j.isSpectator() || j.isSleeping() || t.cambiando >= 0
                 || destino < 0 || destino >= NOMBRES.length || destino == datos(j).getInt("activo")

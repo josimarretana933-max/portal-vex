@@ -22,8 +22,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
@@ -33,8 +31,6 @@ import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.SpiderEntity;
 import net.minecraft.entity.mob.WardenEntity;
 import net.minecraft.entity.mob.ZombieEntity;
@@ -67,14 +63,13 @@ public class Combate {
     public static final BlockEntityType<EscudoEntity> ESCUDO_ENTIDAD =
             BlockEntityType.Builder.create(EscudoEntity::new, ESCUDO).build();
 
-    /** Telarañas puestas por arañas y cuándo se quitan. */
-    private static final Map<BlockPos, Long> REDES = new HashMap<>();
-    private static final Map<UUID, Long> ULTIMA_RED = new HashMap<>();
     private static final Map<UUID, Picando> PICANDO = new HashMap<>();
     /** Flechas teledirigidas y telarañas en vuelo, cada una con su objetivo. */
     private static final Map<PersistentProjectileEntity, LivingEntity> FLECHAS = new HashMap<>();
     private static final Map<SnowballEntity, ServerPlayerEntity> BOLAS = new HashMap<>();
     private static final Map<UUID, Long> ULTIMO_DISPARO = new HashMap<>();
+    /** Arañas con la parte trasera levantada, a punto de lanzar. */
+    private static final Map<SpiderEntity, Long> APUNTANDO = new HashMap<>();
 
     private static class Picando {
         BlockPos pos;
@@ -191,15 +186,7 @@ public class Combate {
 
     private static void tick(ServerWorld mundo) {
         long ahora = mundo.getTime();
-        REDES.entrySet().removeIf(red -> {
-            if (ahora < red.getValue()) {
-                return false;
-            }
-            if (mundo.getBlockState(red.getKey()).isOf(Blocks.COBWEB)) {
-                mundo.removeBlock(red.getKey(), false);
-            }
-            return true;
-        });
+        Atrapado.tick(mundo);
         proyectiles(mundo);
         List<Entity> todas = new ArrayList<>();
         mundo.iterateEntities().forEach(todas::add);
@@ -215,7 +202,6 @@ public class Combate {
                     zombi(mundo, z);
                 }
             } else if (e instanceof SpiderEntity s && s.isAlive() && s.getTarget() instanceof ServerPlayerEntity j) {
-                arana(mundo, s, j);
                 disparar(mundo, s, j);
             } else if (e instanceof WardenEntity w) {
                 // Sin rayo sónico: siempre "en espera".
@@ -291,7 +277,7 @@ public class Combate {
             }
             if (bola.getBoundingBox().expand(0.6).intersects(j.getBoundingBox())) {
                 if (!protegido(mundo, j.getBlockPos())) {
-                    enredar(mundo, j);
+                    Atrapado.atrapar(j);
                 }
                 bola.discard();
                 return true;
@@ -301,28 +287,34 @@ public class Combate {
         });
     }
 
-    /** La araña lanza telaraña a distancia. */
+    /** La araña levanta la parte trasera y un momento después lanza la bola. */
     private static void disparar(ServerWorld mundo, SpiderEntity s, ServerPlayerEntity j) {
         long ahora = mundo.getTime();
-        double lejos = s.squaredDistanceTo(j);
-        if (lejos < 12 || lejos > 196 || !s.canSee(j) || ahora - ULTIMO_DISPARO.getOrDefault(s.getUuid(), -1000L) < 80) {
+        Long cuando = APUNTANDO.get(s);
+        if (cuando != null) {
+            s.getNavigation().stop();
+            if (ahora >= cuando) {
+                APUNTANDO.remove(s);
+                SnowballEntity bola = new SnowballEntity(mundo, s);
+                bola.setItem(new ItemStack(Contenido.TELA));
+                dirigir(bola, j);
+                BOLAS.put(bola, j);
+                mundo.spawnEntity(bola);
+                mundo.playSound(null, s.getBlockPos(), SoundEvents.ENTITY_LLAMA_SPIT, SoundCategory.HOSTILE, 1f, 0.6f);
+            }
+            return;
+        }
+        APUNTANDO.keySet().removeIf(a -> !a.isAlive());
+        if (s.squaredDistanceTo(j) > 196 || !s.canSee(j) || Atrapado.es(j) || j.isCreative()
+                || ahora - ULTIMO_DISPARO.getOrDefault(s.getUuid(), -1000L) < 120) {
             return;
         }
         ULTIMO_DISPARO.put(s.getUuid(), ahora);
-        SnowballEntity bola = new SnowballEntity(mundo, s);
-        bola.setItem(new ItemStack(Items.COBWEB));
-        dirigir(bola, j);
-        BOLAS.put(bola, j);
-        mundo.spawnEntity(bola);
-        mundo.playSound(null, s.getBlockPos(), SoundEvents.ENTITY_SPIDER_HURT, SoundCategory.HOSTILE, 0.7f, 1.6f);
-    }
-
-    private static void enredar(ServerWorld mundo, ServerPlayerEntity j) {
-        j.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 60, 1));
-        BlockPos pies = j.getBlockPos();
-        if (mundo.getBlockState(pies).isAir()) {
-            mundo.setBlockState(pies, Blocks.COBWEB.getDefaultState());
-            REDES.put(pies, mundo.getTime() + 100);
+        APUNTANDO.put(s, ahora + 25);
+        for (ServerPlayerEntity cerca : mundo.getPlayers()) {
+            if (cerca.squaredDistanceTo(s) < 2304) {
+                ServerPlayNetworking.send(cerca, new Red.Levanta(s.getId()));
+            }
         }
     }
 
@@ -380,18 +372,5 @@ public class Combate {
             }
         }
         return null;
-    }
-
-    /** Atrapa con telaraña temporal y lentitud. */
-    private static void arana(ServerWorld mundo, SpiderEntity s, ServerPlayerEntity j) {
-        long ahora = mundo.getTime();
-        if (s.squaredDistanceTo(j) > 9 || ahora - ULTIMA_RED.getOrDefault(s.getUuid(), -1000L) < 200) {
-            return;
-        }
-        if (protegido(mundo, j.getBlockPos())) {
-            return;
-        }
-        ULTIMA_RED.put(s.getUuid(), ahora);
-        enredar(mundo, j);
     }
 }
